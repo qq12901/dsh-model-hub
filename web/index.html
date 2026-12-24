@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-accent="indigo">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="color-scheme" content="light dark">
+  <title>DSH Model Hub</title>
+  <link rel="stylesheet" href="/assets/base.css">
+  <link rel="stylesheet" href="/assets/channels.css">
+  <link rel="stylesheet" href="/assets/connect.css">
+  <link rel="stylesheet" href="/assets/routing.css">
+  <link rel="stylesheet" href="/assets/preferences.css">
+  <link rel="stylesheet" href="/assets/operations.css">
+  <link rel="stylesheet" href="/assets/pool.css">
+  <link rel="stylesheet" href="/assets/tools.css">
+</head>
+<body>
+<div class="app" id="appShell" hidden>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark" id="btnBrandToggle" title="展开 / 折叠侧边栏" aria-label="展开或折叠侧边栏">W</div>
+      <div class="brand-text"><b>DSH Model Hub</b><span>统一网关控制台</span></div>
+      <button type="button" class="brand-collapse" id="btnCollapseSide" title="折叠为图标栏" aria-label="折叠侧边栏">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17l-5-5 5-5"/><path d="M18 17l-5-5 5-5"/></svg>
+      </button>
+    </div>
+    <button type="button" class="cmd-trigger" id="btnOpenCmd" title="打开快捷命令面板 (Ctrl K)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+      <span id="cmdLabel">快捷命令…</span><span class="kbd" style="margin-left:auto">Ctrl K</span>
+    </button>
+    <div class="nav-label">工作台</div>
+    <nav class="nav" id="mainNav" aria-label="主导航">
+      <button type="button" class="nav-btn active" data-tab="overview" title="总览">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>总览</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="accounts" title="账号池">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>账号池</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="tasks" title="任务">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>任务</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="providers" title="聚合渠道" aria-label="渠道管理">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2v6M12 16v6M4.93 4.93l4.24 4.24M14.83 14.83l4.24 4.24M2 12h6M16 12h6M4.93 19.07l4.24-4.24M14.83 9.17l4.24-4.24"/></svg><span>聚合渠道</span><b class="nav-count" id="navBadgeProvs" hidden>0</b>
+      </button>
+      <button type="button" class="nav-btn" data-tab="models" title="模型目录">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18"/></svg><span>模型目录</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="requests" title="请求记录">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg><span>请求记录</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="settings" title="设置与 Key">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg><span>设置与 Key</span>
+      </button>
+    </nav>
+    <div class="side-foot">
+      <button type="button" class="svc-pill" id="btnOpenDiag" title="查看本机运行体检与脱敏诊断摘要"><span class="dot" id="sideSvcDot"></span><span id="sideSvcText">等待授权…</span></button>
+      <button type="button" class="side-link" id="btnOpenPlay" title="流式对话测试"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>流式对话测试</span></button>
+      <button type="button" class="side-link" id="btnOpenLogs" title="本机会话日志"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg><span>运行记录</span></button>
+    </div>
+  </aside>
+  <div class="backdrop" id="navBackdrop"></div>
+
+  <div class="main-wrap">
+    <header class="topbar">
+      <div class="top-left">
+        <button type="button" class="btn icon-btn menu-btn" id="btnMenu" aria-label="展开菜单"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+        <div class="page-heading"><h1 class="page-title" id="topTitle">总览</h1><p class="page-sub" id="topSub">本机网关 · 接入地址、请求趋势与运行摘要</p></div>
+      </div>
+      <div class="top-right">
+        <button type="button" class="cp-pill" id="consoleState" title="本机网关状态"><span class="dot" id="consoleStateDot"></span><span id="consoleStateText">读取中…</span></button>
+        <button type="button" class="btn sm" id="btnAutoRefresh" aria-pressed="false" title="每 10 秒刷新脱敏网关状态">自动刷新：关</button>
+        <div class="swatch-group" id="accentSwatches" title="切换主题强调色" aria-label="主题强调色">
+          <button type="button" class="swatch active" data-accent="indigo" style="background:#4f46e5" title="极光靛" aria-label="极光靛"></button>
+          <button type="button" class="swatch" data-accent="emerald" style="background:#059669" title="翡翠青" aria-label="翡翠青"></button>
+          <button type="button" class="swatch" data-accent="obsidian" style="background:#27272a" title="曜石黑" aria-label="曜石黑"></button>
+          <button type="button" class="swatch" data-accent="amber" style="background:#d97706" title="日落琥珀" aria-label="日落琥珀"></button>
+          <button type="button" class="swatch" data-accent="violet" style="background:#7c3aed" title="霓虹紫" aria-label="霓虹紫"></button>
+        </div>
+        <button type="button" class="btn icon-btn" id="btnRefresh" title="立即刷新" aria-label="立即刷新"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
+        <button type="button" class="btn icon-btn" id="btnTheme" title="切换浅色 / 深色" aria-label="切换浅色深色"><svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+        <button type="button" class="btn sm" id="btnLang" aria-label="Switch language">EN</button>
+        <button type="button" class="btn sm danger" id="btnLogout">退出</button>
+      </div>
+    </header>
+
+    <main class="content" id="mainContent">
+      <section class="view active" id="view-overview">
+        <div class="gw-banner spot-card" id="heroCard">
+          <div class="gw-banner-top">
+            <div class="gw-title-row">
+              <h2 id="heroTitle">接入与路由</h2>
+              <span class="badge" id="heroStateBadge"><span class="dot" id="heroDot"></span><span id="heroState">等待授权</span></span>
+              <button type="button" class="btn sm" id="btnOpenConnect"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg><span id="btnOpenConnectLabel">快速接入示例</span></button>
+            </div>
+            <div class="hero-actions">
+              <span class="hint gateway-control-boundary" id="gatewayControlHint">启停与端口请在 Tdsh → 设置 → DSH Model Hub 操作</span>
+              <button type="button" class="btn sm" id="btnOpenUsage">查看用量趋势 →</button>
+            </div>
+          </div>
+          <div class="gw-grid">
+            <div class="gw-cell">
+              <div class="k"><span>本机 API 接入地址</span><span class="muted">仅含本机地址</span></div>
+              <button type="button" class="url-pill" id="btnCopyBase" title="复制本机 Base URL"><span class="url-txt mono" id="heroBaseUrl">—</span><span class="url-tag" id="copyBaseTag">复制</span></button>
+              <div class="s">OpenAI 兼容地址；调用密钥不会由此页面读取或回显</div>
+            </div>
+            <div class="gw-cell">
+              <div class="k"><span>已发布模型</span><span class="badge accent" id="heroChannelCount">— 个渠道</span></div>
+              <div class="v num" id="heroModelCount">—</div>
+              <div class="s" id="heroModelSub">只统计已启用且选中的模型</div>
+            </div>
+            <div class="gw-cell">
+              <div class="k"><span>运行状态</span></div>
+              <div class="v" id="heroRunState">等待读取</div>
+              <div class="s" id="heroRunSub">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel overview-metrics" id="overviewMetrics">
+          <div class="ov-win-bar">
+            <div class="ov-win-left"><span class="ov-win-title">运行指标</span><span class="badge num" id="overviewWindowBadge">最近保留窗口</span></div>
+            <button type="button" class="btn sm" id="btnGoRequests">查看请求记录 →</button>
+          </div>
+          <div class="kpi-strip">
+            <div class="kpi-cell"><div class="k"><span class="kpi-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12h16M12 4v16"/></svg></span><span>累计请求</span></div><div class="v num" id="kpiRequests">—</div><div class="s">当前运行期累计</div></div>
+            <div class="kpi-cell"><div class="k"><span class="kpi-ic warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 9v4m0 4h.01"/><path d="M10.3 3.86 1.82 18a2 2 0 0 0 1.7 3h16.96a2 2 0 0 0 1.7-3L13.7 3.86a2 2 0 0 0-3.4 0z"/></svg></span><span>失败请求</span></div><div class="v num" id="kpiFailed">—</div><div class="s">只统计本机网关请求</div></div>
+            <div class="kpi-cell"><div class="k"><span class="kpi-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 7h16M4 12h10M4 17h13"/></svg></span><span>输入 Token</span></div><div class="v num" id="kpiInput">—</div><div class="s">上游返回的用量计数</div></div>
+            <div class="kpi-cell"><div class="k"><span class="kpi-ic ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 17 9 12l4 4 7-9"/></svg></span><span>输出 Token</span></div><div class="v num" id="kpiOutput">—</div><div class="s" id="kpiActive">当前活动请求 —</div></div>
+          </div>
+          <div class="panel-pad overview-chart-pad">
+            <div class="trend-grid">
+              <div class="overview-trend">
+                <div class="sec-head"><div><h3>请求趋势</h3><span class="hint" id="trendSummary">最近保留记录，不代表历史全量</span></div>
+                  <div class="seg" id="trendRangeSeg" role="group" aria-label="请求趋势时间范围">
+                    <button type="button" data-range="today" class="active">今日</button>
+                    <button type="button" data-range="week">7 天</button>
+                    <button type="button" data-range="month">30 天</button>
+                    <button type="button" data-range="all">保留窗口</button>
+                  </div>
+                </div>
+                <div class="trend-stage" id="trendStage"><div class="hub-trend-bars" id="trendChart" role="img" aria-label="按天请求趋势"></div><div class="empty" id="trendEmpty">尚无请求记录</div></div>
+                <p class="overview-boundary-note">趋势只使用服务返回的有界脱敏记录；网关重启后记录会清空。</p>
+              </div>
+              <div class="trend-right">
+                <div class="sec-head"><div><h3 id="topRankTitle">热门模型</h3><span class="hint">当前筛选窗口</span></div>
+                  <div class="seg" id="topRankSeg"><button type="button" data-rank="model" class="active">模型</button><button type="button" data-rank="channel">渠道</button></div>
+                </div>
+                <div class="top-models" id="topModelsList"><span class="muted">尚无排行数据</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" id="overviewRecentPanel">
+          <div class="panel-pad overview-section-head"><div><h3>最近请求</h3><p class="hint">最多显示服务端保留的脱敏摘要；不包含请求原文、令牌或真实 Key</p></div><button type="button" class="btn sm" data-go="requests">查看全部 →</button></div>
+          <div class="table-scroll"><table><thead><tr><th>时间</th><th>渠道</th><th>模型</th><th>状态</th><th>Token</th><th>耗时</th></tr></thead><tbody id="ovRecentBody"><tr><td colspan="6" class="empty">正在读取请求记录…</td></tr></tbody></table></div>
+        </div>
+      </section>
+
+      <section class="view" id="poolRoot" aria-label="账号池与任务"></section>
+      <section class="view" id="channelsRoot" aria-label="聚合渠道与模型目录"></section>
+
+      <section class="view" id="view-settings">
+        <div id="settingsMain">
+          <div class="panel panel-pad">
+            <div class="sec-head"><div><h3>本机网关</h3><p class="hint">状态只读显示。启停、自动启动和监听端口属于本机 DSH 权限，不通过网页登录控制台修改。</p></div><span class="badge" id="settingsGatewayBadge">—</span></div>
+            <div class="settings-control-boundary"><span class="dot warn"></span><span>请在 Tdsh → 设置 → DSH Model Hub 中执行启动、停止或端口修改；本页面不会向 ConsoleManage 发送这些敏感操作。</span></div>
+          </div>
+          <div class="panel panel-pad">
+            <div class="sec-head"><div><h3>安全与授权</h3><p class="hint">网页登录码仅由已登录的 Tdsh 设置页生成；授权令牌只在当前标签页限时保存。</p></div><span class="badge" id="settingsClientState">客户端 Key 状态：—</span></div>
+            <div class="settings-security-note"><span class="dot ok"></span><span>网页不读取 DSH 配置、设备凭据或会话；管理请求通过同源控制台 API，服务器不会向页面返回 Key 哈希。</span></div>
+            <div class="settings-action-row settings-key-link"><button type="button" class="btn" id="btnOpenKeys">管理网关 Key →</button><button type="button" class="btn" id="btnOpenDiagSettings">查看本机诊断</button></div>
+          </div>
+          <div class="panel panel-pad">
+            <div class="sec-head"><div><h3>外观</h3><p class="hint">颜色偏好仅保存在本机浏览器，不发送到网关。</p></div></div>
+            <div class="settings-appearance"><span class="muted">强调色</span><div class="swatch-group" id="accentSwatchesSettings">
+              <button type="button" class="swatch active" data-accent="indigo" style="background:#4f46e5" title="极光靛" aria-label="极光靛"></button><button type="button" class="swatch" data-accent="emerald" style="background:#059669" title="翡翠青" aria-label="翡翠青"></button><button type="button" class="swatch" data-accent="obsidian" style="background:#27272a" title="曜石黑" aria-label="曜石黑"></button><button type="button" class="swatch" data-accent="amber" style="background:#d97706" title="日落琥珀" aria-label="日落琥珀"></button><button type="button" class="swatch" data-accent="violet" style="background:#7c3aed" title="霓虹紫" aria-label="霓虹紫"></button>
+            </div><button type="button" class="btn sm" id="btnThemeSettings">切换浅色 / 深色</button></div>
+          </div>
+          <div class="panel panel-pad" id="preferencesRoot"></div>
+        </div>
+        <div id="operationsRoot" hidden></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="modal-mask" id="panelGate" role="presentation">
+  <form class="modal gate-modal" id="gateForm" method="post" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+    <div class="modal-hd"><h3 id="gateTitle">DSH 模型中枢授权</h3></div>
+    <div class="modal-bd">
+      <p class="muted gate-copy" id="gateHelp">请在已登录的 Tdsh → 设置 → DSH Model Hub 中生成一次性网页登录码，然后在此输入。</p>
+      <label class="field" for="gateCode"><span id="gateCodeLabel">一次性网页登录码</span><input type="password" class="input" id="gateCode" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+      <p class="gate-security-note" id="gateSecurity">授权仅保存在当前标签页的 sessionStorage 中，并在服务端到期后失效。不会从 URL 读取密钥。</p>
+      <p class="gate-error" id="gateErr" role="alert" hidden></p>
+    </div>
+    <div class="modal-ft"><button type="submit" class="btn primary" id="btnGateLogin">登录控制台</button></div>
+  </form>
+</div>
+
+<div class="modal-mask" id="modalConnect" hidden>
+  <div class="modal connect-modal" role="dialog" aria-modal="true" aria-labelledby="connectTitle">
+    <div class="modal-hd"><h3 id="connectTitle">客户端快速接入示例</h3><button type="button" class="btn sm" data-close-modal="modalConnect" aria-label="关闭">×</button></div>
+    <div class="modal-bd">
+      <p class="muted">仅生成示例文本，不扫描或写入本机客户端配置。真实网关 Key 不会从服务器读取或复制。</p>
+      <div id="connectRoot"></div>
+    </div>
+    <div class="modal-ft"><button type="button" class="btn" data-close-modal="modalConnect">关闭</button></div>
+  </div>
+</div>
+
+<div class="modal-mask" id="modalDiagnostics" hidden>
+  <div class="modal diag-modal" role="dialog" aria-modal="true" aria-labelledby="diagTitle">
+    <div class="modal-hd"><h3 id="diagTitle">本机运行诊断</h3><button type="button" class="btn sm" data-close-modal="modalDiagnostics" aria-label="关闭">×</button></div>
+    <div class="modal-bd"><p class="muted">只显示服务端返回的脱敏网关状态；不会读取手机应用、用户目录、密钥或会话。</p><div class="diag-grid" id="diagGrid"></div><div class="diag-boundary">本控制台仅管理 DSH Model Hub 服务和已授权渠道，不具备读取其他应用凭据或会话的权限。</div></div>
+    <div class="modal-ft"><button type="button" class="btn" data-close-modal="modalDiagnostics">关闭</button><button type="button" class="btn primary" id="btnDiagRefresh">刷新诊断</button></div>
+  </div>
+</div>
+
+<div class="modal-mask" id="modalCommand" hidden>
+  <div class="modal command-modal" role="dialog" aria-modal="true" aria-labelledby="commandTitle">
+    <div class="modal-hd"><h3 id="commandTitle">快捷命令</h3><button type="button" class="btn sm" data-close-modal="modalCommand" aria-label="关闭">×</button></div>
+    <div class="modal-bd"><div class="cmd-list" id="commandList"></div></div>
+  </div>
+</div>
+
+<div id="toolsRoot"></div>
+<div class="toast-wrap" id="toastWrap" role="status" aria-live="polite"></div>
+<script type="module" src="/assets/app.js"></script>
+</body>
+</html>

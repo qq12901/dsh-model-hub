@@ -1,0 +1,30 @@
+.wb-pool-root{min-width:0;width:100%}
+.wb-pool-root [hidden]{display:none!important}
+.wb-pool-heading{align-items:flex-start}
+.wb-pool-heading .hint,.wb-pool-health-note,.wb-pool-task-note{max-width:880px}
+.wb-pool-filterbar{align-items:center;gap:10px;margin-bottom:10px}
+.wb-pool-filterbar>.search{flex:1 1 220px;min-width:180px}
+.wb-pool-status-seg{display:flex;flex-wrap:wrap;gap:3px}
+.wb-pool-status-seg button{appearance:none;border:0;background:transparent;color:var(--dim);padding:5px 10px;min-height:30px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.wb-pool-status-seg button.active{background:var(--panel);color:var(--fg);box-shadow:var(--shadow-sm)}
+.wb-pool-toolbar{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px}
+.wb-pool-toolbar .btn:disabled,.wb-pool-actions .btn:disabled{opacity:.5;cursor:not-allowed}
+.wb-pool-count{font-size:12px;margin:4px 0 8px}
+.wb-pool-table{overflow:auto;max-height:clamp(300px,calc(100dvh - 300px),1000px)}
+.wb-pool-table table{min-width:760px;border-collapse:separate;border-spacing:0}
+.wb-pool-table th{position:sticky;top:0;z-index:1;background:var(--surface);box-shadow:0 1px 0 var(--line);text-align:left}
+.wb-pool-table td{vertical-align:middle;height:56px}
+.wb-pool-table td:first-child,.wb-pool-table th:first-child{width:38px;text-align:center}
+.wb-pool-table td:first-child input{accent-color:var(--accent)}
+.wb-pool-table .wb-pool-url{font-size:11px;overflow-wrap:anywhere;max-width:390px}
+.wb-pool-actions{display:flex;gap:5px;flex-wrap:wrap}
+.wb-pool-health-note{margin-top:12px}
+.wb-pool-tasks .wb-pool-task-note{padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.wb-pool-history{margin-top:12px}
+.wb-pool-history h3{margin:0 0 10px}
+@media(max-width:680px){
+  .wb-pool-heading{align-items:stretch;flex-direction:column}
+  .wb-pool-filterbar{align-items:stretch;flex-direction:column}
+  .wb-pool-filterbar>.search{width:100%;min-width:0}
+  .wb-pool-status-seg{overflow:auto;flex-wrap:nowrap}
+}
