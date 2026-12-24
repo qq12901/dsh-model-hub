@@ -1,6 +1,8 @@
-# DSH Model Hub 3.3.1 — upstream parity ledger
+# DSH Model Hub 1.0: upstream parity ledger
 
-English first; Chinese summary follows the route tables. Reference is the upstream repository at `b66260c34e35c4c2c81104481b2d78d7d32a96ad` (main as verified for this task), not current upstream main. This is a source-and-test-evidence inventory, not a claim of full feature equivalence. Pinned upstream source was fetched as static data and verified against Git blob SHA-1 and byte length; see `wb32-reference/SOURCES.md`. Never execute/import the Python reference. Route-level findings marked “source” are verified against this DSH Model Hub source tree. Target-device and real-provider behavior remain separately labeled. The 3.3.1 rename preserves provider ID `wb-mobile`, local configuration/credential storage keys, and owner bridge route `/workbuddy-hub-mobile/manage` for compatibility; none implies a built-in WorkBuddy model integration.
+This comparison uses [WorkBuddy2API Hub at b66260c](https://github.com/xiongmaoyan12/workbuddy2api-hub/tree/b66260c34e35c4c2c81104481b2d78d7d32a96ad). The tables distinguish source checks and offline tests from real provider and device tests. A Chinese summary follows the tables.
+
+Version 1.0 keeps the provider ID `wb-mobile`, local configuration and credential keys, and the owner route `/workbuddy-hub-mobile/manage` for existing installations. These identifiers do not imply a built-in WorkBuddy model integration.
 
 ## Status vocabulary
 

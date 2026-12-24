@@ -115,9 +115,10 @@ test('loopback console navigation, readiness, and security boundaries', async t 
   })
 
   await t.test('supports readiness updates and health GET/HEAD', async () => {
+    const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
     const initial = await (await app.request('/health')).json()
     assert.deepEqual(initial, {
-       ok: true, service: 'dsh-model-hub', version: '3.3.1', ready: false,
+      ok: true, service: 'dsh-model-hub', version, ready: false,
       api_key_required: true, console_auth_required: true,
     })
     app.setReady(true)

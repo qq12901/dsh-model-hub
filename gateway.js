@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import { Readable } from 'node:stream'
 import { readFile } from 'node:fs/promises'
 import { createHash, randomBytes } from 'node:crypto'
+import manifest from './package.json' with { type: 'json' }
 import { check, HubError, local, published, readJson, upstreamError } from './models.js'
 import { authenticate, authorizeModel, authorizeGroup, resolveGroupCandidates } from './access.js'
 import { ConsoleAuth, handleConsole } from './console.js'
@@ -14,7 +15,6 @@ import { handleUsage } from './usage.js'
 import { handleDiagnostics } from './diagnostics.js'
 import { BodyBudget } from './memory.js'
 
-const VERSION = '3.3.1'
 const BODY_LIMIT = 16 * 1024 * 1024
 const ENDPOINTS = new Set(['/v1/chat/completions', '/v1/responses', '/v1/messages', '/v1/responses/compact', '/v1/messages/count_tokens'])
 const WEB_ROOT = new URL('./web/', import.meta.url)
@@ -96,7 +96,7 @@ async function sendPublic(req, res, route, gateway) {
   try {
     if (route.kind === 'health') {
       contentType = 'application/json; charset=utf-8'
-      body = Buffer.from(JSON.stringify({ ok: true, service: 'dsh-model-hub', version: VERSION,
+      body = Buffer.from(JSON.stringify({ ok: true, service: 'dsh-model-hub', version: manifest.version,
         ready: gateway.owner.models().length > 0, api_key_required: true, console_auth_required: true }))
     } else if (route.kind === 'page') {
       contentType = 'text/html; charset=utf-8'

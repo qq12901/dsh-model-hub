@@ -1,6 +1,14 @@
 # Changelog
 
-## 3.3.1
+## 1.0.0
+
+- DSH Model Hub starts its own version series at 1.0.0. The previous package was 3.3.1; existing channels, keys and model selections keep their storage identifiers.
+- Set the minimum DSH version to `>=0.2.0-rc.1` with no upper bound. The gateway now reports the package version at `/health`.
+- Rewrote the setup guide with a worked example for connecting another app on the same device.
+
+## Previous numbering
+
+### 3.3.1
 
 - Renamed the package and DSH-facing identity to `dsh-model-hub` / DSH Model Hub; this is a local multi-provider API gateway, not a WorkBuddy built-in model connector.
 - Preserved the existing model-provider route ID, configuration and credential storage keys, and owner bridge URL so saved DSH model selections and prior local settings remain compatible.
