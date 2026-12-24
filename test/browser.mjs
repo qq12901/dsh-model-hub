@@ -149,6 +149,11 @@ test('loopback console navigation, readiness, and security boundaries', async t 
       host: app.host, origin: 'http://127.0.0.1:3088',
     })
     assert.equal(tdshWebView.status, 200)
+    const tdshOddFetchHeaders = await nativeGet(app.base + '/', {
+      host: app.host, origin: 'http://127.0.0.1:3088',
+      'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'empty',
+    })
+    assert.equal(tdshOddFetchHeaders.status, 200)
     const frame = await app.request('/', { headers: {
       'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'iframe',
     } })

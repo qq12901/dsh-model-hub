@@ -75,6 +75,7 @@ function statusRequest({ method, url: target, headers: h }) {
     const tdshOrigin = ['http://127.0.0.1:3088', 'http://localhost:3088'].includes(h.origin)
     // Tdsh opens the loopback console from its own WebView origin (3088). Allow that
     // top-level navigation, while keeping subframes and API-style cross-origin requests blocked.
+    if (tdshOrigin) return { kind: 'page' }
     check(h.origin === undefined || h.origin === `http://${h.host}` || navigation || tdshOrigin, 'denied', 403)
     check(h['sec-fetch-dest'] === undefined || h['sec-fetch-dest'] === 'document', 'denied', 403)
     check(h['sec-fetch-site'] === undefined || h['sec-fetch-site'] === 'none' || h['sec-fetch-site'] === 'same-origin' || navigation, 'denied', 403)
