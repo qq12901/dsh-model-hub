@@ -1,4 +1,6 @@
-# Third-party notices and UI reference provenance
+# DSH Model Hub 1.0.0 — third-party notices and UI reference provenance
+
+This notice applies to the 1.0.0 package. The project uses the following pinned public source only as a visual and interaction reference; it does not ship or execute the upstream backend.
 
 ## WorkBuddy2API Hub web UI reference
 
