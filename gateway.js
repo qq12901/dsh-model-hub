@@ -71,8 +71,10 @@ function statusRequest({ method, url: target, headers: h }) {
     return { kind: 'asset', name: url.pathname }
   }
   if (PAGE_PATHS.has(url.pathname)) {
-    check(h.origin === undefined || h.origin === `http://${h.host}`, 'denied', 403)
     const navigation = h['sec-fetch-mode'] === 'navigate' && h['sec-fetch-dest'] === 'document'
+    // Tdsh opens the loopback console from its own WebView origin (3088). Allow that
+    // top-level navigation, while keeping subframes and API-style cross-origin requests blocked.
+    check(h.origin === undefined || h.origin === `http://${h.host}` || navigation, 'denied', 403)
     check(h['sec-fetch-dest'] === undefined || h['sec-fetch-dest'] === 'document', 'denied', 403)
     check(h['sec-fetch-site'] === undefined || h['sec-fetch-site'] === 'none' || h['sec-fetch-site'] === 'same-origin' || navigation, 'denied', 403)
     return { kind: 'page' }

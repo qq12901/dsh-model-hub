@@ -78,7 +78,7 @@
 
 ## 9. 1.0 离线测试记录
 
-在插件根目录执行 `node --test --test-isolation=none test/*.mjs`。集成测试通过 `DSH_INSTALL_DIR` 加载本机 DSH 依赖。检查包版本为 `1.0.0`、`engines.dsh` 为 `>=0.2.0-rc.1`，且 `GET /health` 返回的版本与包清单一致。
+在插件根目录执行 `node --test --test-isolation=none test/*.mjs`。集成测试通过 `DSH_INSTALL_DIR` 加载本机 DSH 依赖。检查包版本为 `1.0.1`、`engines.dsh` 为 `>=0.2.0-rc.1`，且 `GET /health` 返回的版本与包清单一致。
 
 - 参考固定上游资料 `b66260c34e35c4c2c81104481b2d78d7d32a96ad`；Node `v24.22.3`，38 个测试文件、147/147 通过。
 - 回环调度矩阵：五种策略各 2 次，共 10/10；主路由 AA、轮询 AB、最少活动 AB、优先级 BB、加权 BB（A/B 权重 1:9，固定随机 0.65），凭据及原始模型名检查 10/10。

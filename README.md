@@ -6,7 +6,7 @@
 
 ## 安装
 
-[下载 1.0 安装包](https://github.com/qq12901/dsh-model-hub/releases/download/v1.0.0/dsh-model-hub-1.0.0.tgz) · [所有版本](https://github.com/qq12901/dsh-model-hub/releases)
+[下载 1.0.1 安装包](https://github.com/qq12901/dsh-model-hub/releases/download/v1.0.1/dsh-model-hub-1.0.1.tgz) · [所有版本](https://github.com/qq12901/dsh-model-hub/releases)
 
 需要 **DSH >=0.2.0-rc.1** 和 **Node.js >=24**。在 DSH 的「插件」页添加下载的 `.tgz` 包并启用。装好后，打开 **设置 → DSH 模型中枢**（英文界面叫 DSH Model Hub）。
 

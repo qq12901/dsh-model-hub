@@ -140,6 +140,11 @@ test('loopback console navigation, readiness, and security boundaries', async t 
       'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document',
     } })
     assert.equal(navigation.status, 200)
+    const tdshNavigation = await nativeGet(app.base + '/', {
+      host: app.host, origin: 'http://127.0.0.1:3088',
+      'sec-fetch-site': 'same-site', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document',
+    })
+    assert.equal(tdshNavigation.status, 200)
     const frame = await app.request('/', { headers: {
       'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'iframe',
     } })

@@ -1,6 +1,6 @@
 {
   "name": "dsh-model-hub",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Local model API gateway, routing, usage and DSH control panel.",
   "private": true,
   "type": "module",
