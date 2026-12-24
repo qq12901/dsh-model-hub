@@ -1,0 +1,23 @@
+{
+  "name": "dsh-model-hub",
+  "version": "3.3.1",
+  "description": "Local model API gateway, routing, usage and DSH control panel.",
+  "private": true,
+  "type": "module",
+  "engines": { "dsh": "^0.3.0-rc.4", "node": ">=24" },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": ["*.js", "web", "locale/*.json", "README.md", "CHANGELOG.md", "PARITY.md", "ACCEPTANCE.md", "THIRD_PARTY_NOTICES.md", "icon.svg", "cordis.patch.yml", "test/*.mjs"],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-settings", "@deepseek-ai/dsh-client-locale"]
+    }
+  }
+}
