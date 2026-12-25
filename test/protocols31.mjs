@@ -22,7 +22,7 @@ test('openai protocol preserves three allowlisted paths and request body', async
      assert.deepEqual(seen.map(x => x[0]), ['/v1/chat/completions', '/v1/responses', '/v1/messages'])
   } finally { await f.close() }
 })
-test('anthropic maps text and usage; tool history fails explicitly', async () => {
+test('anthropic maps text and usage; empty tool_calls fails explicitly', async () => {
   let captured
   const f = await fixture(async (req, res) => { captured = JSON.parse(await new Promise(resolve => { let s = ''; req.on('data', x => s += x); req.on('end', () => resolve(s)) })); res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ id: 'msg', content: [{ type: 'text', text: 'hello' }], stop_reason: 'end_turn', usage: { input_tokens: 4, output_tokens: 2 } })) })
   try {

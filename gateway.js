@@ -31,6 +31,7 @@ const ASSETS = new Map([
   ['/assets/channels.js', ['channels.js', 'text/javascript; charset=utf-8']],
   ['/assets/routes.js', ['routes.js', 'text/javascript; charset=utf-8']],
   ['/assets/operations.js', ['operations.js', 'text/javascript; charset=utf-8']],
+  ['/assets/rate-validation.js', ['rate-validation.js', 'text/javascript; charset=utf-8']],
   ['/assets/tools.js', ['tools.js', 'text/javascript; charset=utf-8']],
   ['/assets/pool.js', ['pool.js', 'text/javascript; charset=utf-8']],
   ['/assets/connect.js', ['connect.js', 'text/javascript; charset=utf-8']],
@@ -40,7 +41,7 @@ const ASSETS = new Map([
 const PAGE_PATHS = new Set(['/', '/console', '/dashboard.html', '/hub'])
 const securityHeaders = {
   'cache-control': 'no-store',
-  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'x-frame-options': 'DENY',
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
@@ -71,14 +72,9 @@ function statusRequest({ method, url: target, headers: h }) {
     return { kind: 'asset', name: url.pathname }
   }
   if (PAGE_PATHS.has(url.pathname)) {
-    const navigation = h['sec-fetch-mode'] === 'navigate' && h['sec-fetch-dest'] === 'document'
-    const tdshOrigin = ['http://127.0.0.1:3088', 'http://localhost:3088'].includes(h.origin)
-    // Tdsh opens the loopback console from its own WebView origin (3088). Allow that
-    // top-level navigation, while keeping subframes and API-style cross-origin requests blocked.
-    if (tdshOrigin) return { kind: 'page' }
-    check(h.origin === undefined || h.origin === `http://${h.host}` || navigation || tdshOrigin, 'denied', 403)
-    check(h['sec-fetch-dest'] === undefined || h['sec-fetch-dest'] === 'document', 'denied', 403)
-    check(h['sec-fetch-site'] === undefined || h['sec-fetch-site'] === 'none' || h['sec-fetch-site'] === 'same-origin' || navigation, 'denied', 403)
+    // The console shell contains no credentials or local state; authentication starts
+    // at /console/login. Keep it available to browser/WebView navigation regardless of
+    // Origin and Sec-Fetch quirks. API and management routes below remain protected.
     return { kind: 'page' }
   }
   if (url.pathname === '/v1' || url.pathname === '/v1/') {
@@ -234,7 +230,7 @@ export class Gateway {
     server.unref()
   }
   cancel(channel) {
-    for (const call of this.calls) if (!channel || call.channel === channel) call.controller.abort()
+    for (const call of this.calls) if (!channel || call.channel === channel || call.primary === channel) call.controller.abort()
   }
   cancelKey(keyId) {
     for (const call of this.calls) if (keyId && call.keyId === keyId) call.controller.abort()
@@ -267,11 +263,15 @@ export class Gateway {
   }
   async handle(req, res) {
     const started = Date.now()
-    let call, meter, finish, requestId, attempts = [], releaseBody = null
+    let call, meter, finish, requestId, revokeWatch, attempts = [], releaseBody = null
     try {
       check(this.server && req.socket.server === this.server, 'stopped', 503)
+      // The console shell is a public static page; serve it before Host/Origin
+      // checks so Android WebViews cannot lose the login screen to header quirks.
+      const earlyRoute = statusRequest(req)
+      if (earlyRoute?.kind === 'page') return sendPublic(req, res, earlyRoute, this)
       check([`${local}:${this.port}`, `localhost:${this.port}`].includes(req.headers.host), 'denied', 403)
-      const publicRoute = statusRequest(req)
+      const publicRoute = earlyRoute
       if (publicRoute) return sendPublic(req, res, publicRoute, this)
       if (await handleConsole(this, req, res)) return
       if (req.method === 'GET' || req.method === 'HEAD') {
@@ -428,19 +428,23 @@ export class Gateway {
         check(marker === undefined || (typeof marker === 'string' && /^[A-Za-z0-9._~-]{1,128}$/.test(marker)), 'request')
         const sessionKey = marker ? createHash('sha256').update(this.sessionSalt).update(String(principal.keyId ?? principal.kind))
           .update(group.id).update(id).update(marker).digest('hex') : undefined
-        const revokeWatch = setInterval(() => {
+        // The scheduler returns at first byte. Keep checking membership through
+        // the last frame, even while a stream is idle between chunks.
+        revokeWatch = setInterval(() => {
           try {
             const latest = authenticate(this.owner, supplied)
             check(latest?.kind === principal.kind && latest.keyId === principal.keyId, 'unauthorized', 401)
             const liveGroup = (this.owner.state.groups ?? []).find(row => row.id === group.id && row.enabled !== false)
             check(liveGroup, 'unauthorized', 403)
-            if (latest.kind !== 'internal') authorizeGroup(this.owner.state,
-              this.owner.state.keys?.find(row => row.id === latest.keyId && row.enabled), group.id, requestedModel.slice(idx + 1))
-            else resolveGroupCandidates(this.owner.state, group.id, requestedModel.slice(idx + 1))
+            const liveMembers = latest.kind !== 'internal' ? authorizeGroup(this.owner.state,
+              this.owner.state.keys?.find(row => row.id === latest.keyId && row.enabled), group.id, requestedModel.slice(idx + 1)).members
+              : resolveGroupCandidates(this.owner.state, group.id, requestedModel.slice(idx + 1)).members
+            if (selectedMember) check(liveMembers.some(row => row.canonicalId === selectedMember.canonicalId &&
+              row.channelId === selectedMember.channelId), 'unauthorized', 403)
           } catch { call.controller.abort(Object.assign(new Error('authorization-revoked'), { code: 'cancelled' })) }
         }, 50)
         revokeWatch.unref?.()
-        try { response = await this.scheduler.execute({ group, model: id, candidates, ...(sessionKey ? { sessionKey } : {}) }, async (member, attempt) => {
+        response = await this.scheduler.execute({ group, model: id, candidates, ...(sessionKey ? { sessionKey } : {}) }, async (member, attempt) => {
           // Revalidate the client, group scope and exact membership before each hop,
           // then fetch that channel's own credential (never reuse another key).
           signal.throwIfAborted()
@@ -454,6 +458,8 @@ export class Gateway {
           check(currentGroup && currentMember, 'unauthorized', 403)
           const target = this.owner.state.channels.find(c => c.id === member.channelId && c.enabled)
           check(target, 'model', 404)
+          call.channel = target.id
+          selectedMember = member
           if (current.kind !== 'internal') authorizeModel(this.owner.state, target, member.canonicalId, current.keyId)
           const hopKey = await this.owner.key(target)
           signal.throwIfAborted()
@@ -475,6 +481,7 @@ export class Gateway {
             const outcome = result.headers.get('x-workbuddy-outcome')
             const error = upstreamError(Number(result.headers.get('x-workbuddy-upstream-status')) || result.status)
             error.retryAfter = result.headers.get('retry-after')
+            error.retryAfterInvalid = result.headers.has('x-workbuddy-retry-after-invalid')
             const retryStatuses = group.failure?.retryStatuses ?? [502, 503, 504]
             error.retryable = (outcome === 'upstream-http' && retryStatuses.includes(result.status)) ||
               (outcome === 'stream-empty' && result.status === 502 && retryStatuses.includes(502))
@@ -510,7 +517,6 @@ export class Gateway {
             result = new Response(bodyStream, { status: result.status, headers: result.headers })
           }
           executedChannel = target
-          selectedMember = member
           if (attemptRow) this.owner.metrics?.event?.('attempt-result', { requestId, ...attemptRow, type: 'attempt-result', model: body.model })
           return result
         }, { signal, streaming: !!body.stream,
@@ -523,7 +529,7 @@ export class Gateway {
             const row = attempts.find(item => item.attemptNo === attempt)
             if (row) { row.waitMs = Math.max(0, Math.round(delayMs)); row.errorClass = errorClass === 'upstream-5xx' ? 'upstream' : errorClass === 'network' ? 'network' : 'other' }
             waitStarted = Date.now()
-          } }) } finally { clearInterval(revokeWatch) }
+          } })
         failover = attempts.length > 1
       } else {
         executedKey = await this.owner.key(channel)
@@ -541,17 +547,28 @@ export class Gateway {
         executedChannel = channel
       }
       const upstreamStatus = response.headers?.get?.('x-workbuddy-upstream-status')
+      // Never silently replay an upstream request with an ambiguous retry delay.
+      const hasRetryAfter = response.headers.has('retry-after')
       if (!group && !['/v1/responses/compact', '/v1/messages/count_tokens'].includes(req.url) && !response.ok &&
           response.headers.get('x-workbuddy-outcome') === 'upstream-http' && upstreamStatus &&
-          [502, 503, 504].includes(Number(upstreamStatus)) && channel.fallbackId) {
+          [502, 503, 504].includes(Number(upstreamStatus)) && channel.fallbackId && !hasRetryAfter) {
         const original = response
         await original.body?.cancel()
         const fallback = this.owner.state.channels.find(c => c.enabled && c.id === channel.fallbackId)
         if (fallback) {
           try {
+            // A hidden alias on the fallback must never turn an unavailable raw model
+            // into a different model when aliases are disabled.
+            if (this.owner.state.preferences?.aliasesEnabled === false) {
+              const rawFallback = fallback.models?.some(row => row.id === id) && fallback.selected?.includes(id)
+              if (!rawFallback) throw new HubError('model', 404)
+            }
             const currentFallback = authenticate(this.owner, supplied)
             check(currentFallback && currentFallback.kind === principal.kind && currentFallback.keyId === principal.keyId, 'unauthorized', 401)
             const fallbackResolved = authorizeModel(this.owner.state, fallback, `${fallback.id}/${id}`, principal.keyId)
+            if (this.owner.state.preferences?.aliasesEnabled === false && fallbackResolved.modelId !== id) throw new HubError('model', 404)
+            call.primary = channel.id
+            call.channel = fallback.id
             executedKey = await this.owner.key(fallback)
             signal.throwIfAborted()
             const afterCredential = authenticate(this.owner, supplied)
@@ -579,11 +596,9 @@ export class Gateway {
       meter.channelId = executedChannel?.id || channel.id
       meter.failover = failover
       if (!response.ok) {
-        const delay = response.headers.get('retry-after')
-        if (/^\d{1,3}$/.test(delay || '')) res.setHeader('retry-after', delay)
         await response.body?.cancel()
         const error = upstreamError(response.status)
-        error.retryAfter = response.headers.get('retry-after')
+        if (!response.headers.has('x-workbuddy-retry-after-invalid')) error.retryAfter = response.headers.get('retry-after')
         throw error
       }
       const type = response.headers.get('content-type') || ''
@@ -606,8 +621,9 @@ export class Gateway {
       if (meter) { meter.status = err.status; this.stats.failed++ }
       const error = { message: `DSH Model Hub: ${err.code}`, type: 'gateway_error', code: err.code }
       reply(res, err.status === 502 && err.code === 'circuit-open' ? 503 : err.status, { error }, {
-        ...(err.retryAfter ? { 'retry-after': String(err.retryAfter) } : {}), connection: 'close' })
+        ...(err.retryAfter && !err.retryAfterInvalid ? { 'retry-after': String(err.retryAfter) } : {}), connection: 'close' })
     } finally {
+      clearInterval(revokeWatch)
       try { releaseBody?.() } catch {}
       if (meter) {
         this.stats.input += meter.input

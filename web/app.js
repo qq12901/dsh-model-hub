@@ -213,7 +213,7 @@ function applyState(next) {
 function normalizeStatusFields(fields) {
   if (!fields || typeof fields !== 'object') return {}
   if (fields.filters && typeof fields.filters === 'object') return { ...fields, filters: { ...fields.filters } }
-  const names = ['from', 'to', 'model', 'channelId', 'groupBy']
+  const names = ['from', 'to', 'model', 'channelId', 'keyId', 'groupBy']
   if (!names.some(name => Object.hasOwn(fields, name))) return { ...fields }
   const rest = { ...fields }
   const filters = {}
@@ -668,7 +668,8 @@ function renderLanguage() {
     copyBaseTag: t('复制', 'Copy'),
     overviewWindowBadge: t('当前运行期累计', 'Current runtime totals'),
     topRankTitle: rankDimension === 'channel' ? t('热门渠道', 'Top channels') : t('热门模型', 'Top models'),
-    gatewayControlHint: t('启停与端口请在 Tdsh → 设置 → DSH Model Hub 操作', 'Start, stop, and port changes are available in Tdsh → Settings → DSH Model Hub'),
+    gatewayControlHint: t('启停与端口请在 Tdsh → 设置 → DSH 模型中枢操作', 'Start, stop, and port changes are available in Tdsh → Settings → DSH Model Hub'),
+    trendRetention: t('趋势根据本机保留的最近 500 条脱敏记录计算，实际范围受保留天数限制。', 'Trends use up to 500 recent redacted records within the local retention period.'),
     btnOpenKeys: t('管理网关 Key →', 'Manage gateway keys →'),
     btnOpenDiagSettings: t('查看本机诊断', 'View local diagnostics'),
     btnThemeSettings: t('切换浅色 / 深色', 'Toggle light / dark'),
@@ -682,7 +683,7 @@ function renderLanguage() {
   const auto = $('btnAutoRefresh')
   if (auto) auto.textContent = autoRefresh ? t('自动刷新：开', 'Auto refresh: on') : t('自动刷新：关', 'Auto refresh: off')
   setText('gateTitle', t('DSH 模型中枢授权', 'DSH Model Hub console authorization'))
-  setText('gateHelp', t('请在已登录的 Tdsh → 设置 → DSH Model Hub 中生成一次性网页登录码，然后在此输入。', 'In signed-in Tdsh, open Settings → DSH Model Hub, generate a one-time web login code, then enter it here.'))
+  setText('gateHelp', t('请在 Tdsh → 设置 → DSH 模型中枢中生成一次性网页登录码，然后在此输入。', 'In signed-in Tdsh, open Settings → DSH Model Hub, generate a one-time web login code, then enter it here.'))
   setText('gateCodeLabel', t('一次性网页登录码', 'One-time web login code'))
   setText('gateSecurity', t('授权仅保存在当前标签页的 sessionStorage 中，并在服务端到期后失效。不会从 URL 读取密钥。', 'Authorization is stored only in this tab’s sessionStorage and expires server-side. No key is read from the URL.'))
   setText('btnGateLogin', t('登录控制台', 'Sign in to console'))
@@ -851,8 +852,9 @@ function renderCommands() {
 
 gateForm.addEventListener('submit', async event => {
   event.preventDefault()
+  if ($('btnGateLogin').disabled) return
   setGateError('')
-  const code = gateCode.value
+  const code = gateCode.value.trim()
   if (!code) { setGateError(t('请输入一次性网页登录码。', 'Enter a one-time web login code.')); gateCode.focus(); return }
   const button = $('btnGateLogin')
   button.disabled = true
@@ -928,5 +930,9 @@ applyPreferences()
 renderLanguage()
 setAutoRefresh(autoRefresh, false)
 session = readSession()
+// Only allow a submission once the module graph and form handler are ready.
+gateCode.disabled = false
+$('btnGateLogin').disabled = false
+$('gateLoading').hidden = true
 if (session) void enterConsole().catch(() => { toast(t('无法初始化控制台，请刷新页面重试。', 'Could not initialize the console. Refresh and try again.'), true) })
 else focusGate()

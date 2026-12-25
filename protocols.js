@@ -10,11 +10,15 @@ function fail(message, status = 400, outcome = 'format_error', extraHeaders = {}
 }
 function retryAfter(response) {
   const value = response.headers.get('retry-after')
-  if (!value) return null
-  if (/^\d{1,8}$/.test(value)) return value
-  const date = Date.parse(value)
-  if (!Number.isFinite(date)) return null
-  return new Date(date).toUTCString()
+  if (value == null) return { value: null, invalid: false }
+  if (/^\d+$/.test(value)) return { value, invalid: false }
+  // Require the IMF-fixdate form; Date.parse alone accepts non-HTTP strings.
+  if (/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(value)) {
+    const date = Date.parse(value)
+    if (Number.isFinite(date) && new Date(date).toUTCString() === value) return { value, invalid: false }
+  }
+  // Do not erase malformed or combined values: absence could trigger fallback.
+  return { value, invalid: true }
 }
 function safeUrl(base, suffix) {
   if (typeof base !== 'string' || base.length > 512 || /[?#\\\s]/.test(base)) throw new Error('address')
@@ -85,6 +89,7 @@ function convertInput(body, protocol) {
       converted.push({ role: m.role, content })
     }
     const out = { model: body.model, messages: converted, max_tokens: body.max_tokens ?? body.max_completion_tokens ?? 4096 }
+    if (body.stream !== undefined) out.stream = !!body.stream
     if (system) out.system = system
     for (const k of ['temperature', 'top_p', 'stop']) if (body[k] !== undefined) out[k === 'stop' ? 'stop_sequences' : k] = body[k]
     if (functions.length) out.tools = functions.map(f => ({ name: f.name, description: f.description || '', input_schema: f.parameters || { type: 'object', properties: {} } }))
@@ -380,7 +385,8 @@ export async function fetchInference({ channel, key, path, body, signal }) {
       await response.body?.cancel()
       const headers = { 'x-workbuddy-upstream-status': String(response.status), 'x-workbuddy-outcome': 'upstream-http' }
       const retry = retryAfter(response)
-      if (retry) headers['retry-after'] = retry
+      if (retry.value != null) headers['retry-after'] = retry.value
+      if (retry.invalid) headers['x-workbuddy-retry-after-invalid'] = 'true'
       return new Response(JSON.stringify({ status: response.status, outcome: 'upstream-http', error: { message: 'Upstream returned an HTTP error', type: 'upstream_error' } }), { status: response.status, headers: { ...jsonHeaders, ...headers } })
     }
     if (body.stream) {
@@ -414,7 +420,9 @@ export async function fetchCatalog({ baseURL, key, protocol = 'openai', signal }
     if (!response.ok) {
       await response.body?.cancel()
       const headers = { 'x-workbuddy-upstream-status': String(response.status), 'x-workbuddy-outcome': 'upstream-http' }
-      const retry = retryAfter(response); if (retry) headers['retry-after'] = retry
+      const retry = retryAfter(response)
+      if (retry.value != null) headers['retry-after'] = retry.value
+      if (retry.invalid) headers['x-workbuddy-retry-after-invalid'] = 'true'
       return new Response(JSON.stringify({ status: response.status, outcome: 'upstream-http', error: { message: 'Upstream returned an HTTP error', type: 'upstream_error' } }), { status: response.status, headers: { ...jsonHeaders, ...headers } })
     }
     try {

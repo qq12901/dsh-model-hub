@@ -141,7 +141,7 @@
                   </div>
                 </div>
                 <div class="trend-stage" id="trendStage"><div class="hub-trend-bars" id="trendChart" role="img" aria-label="按天请求趋势"></div><div class="empty" id="trendEmpty">尚无请求记录</div></div>
-                <p class="overview-boundary-note">趋势只使用服务返回的有界脱敏记录；网关重启后记录会清空。</p>
+                <p class="overview-boundary-note" id="trendRetention">趋势根据本机保留的最近 500 条脱敏记录计算，实际范围受保留天数限制。</p>
               </div>
               <div class="trend-right">
                 <div class="sec-head"><div><h3 id="topRankTitle">热门模型</h3><span class="hint">当前筛选窗口</span></div>
@@ -191,12 +191,13 @@
   <form class="modal gate-modal" id="gateForm" method="post" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
     <div class="modal-hd"><h3 id="gateTitle">DSH 模型中枢授权</h3></div>
     <div class="modal-bd">
-      <p class="muted gate-copy" id="gateHelp">请在已登录的 Tdsh → 设置 → DSH Model Hub 中生成一次性网页登录码，然后在此输入。</p>
-      <label class="field" for="gateCode"><span id="gateCodeLabel">一次性网页登录码</span><input type="password" class="input" id="gateCode" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+      <p class="muted gate-copy" id="gateHelp">请在 Tdsh → 设置 → DSH 模型中枢中生成一次性网页登录码，然后在此输入。</p>
+      <p id="gateLoading" role="status">正在加载控制台。如果输入框一直不可用，请刷新页面并确认网关正在运行。</p>
+      <label class="field" for="gateCode"><span id="gateCodeLabel">一次性网页登录码</span><input type="password" class="input" id="gateCode" autocomplete="off" inputmode="numeric" autocapitalize="off" spellcheck="false" required disabled></label>
       <p class="gate-security-note" id="gateSecurity">授权仅保存在当前标签页的 sessionStorage 中，并在服务端到期后失效。不会从 URL 读取密钥。</p>
       <p class="gate-error" id="gateErr" role="alert" hidden></p>
     </div>
-    <div class="modal-ft"><button type="submit" class="btn primary" id="btnGateLogin">登录控制台</button></div>
+    <div class="modal-ft"><button type="submit" class="btn primary" id="btnGateLogin" disabled>登录控制台</button></div>
   </form>
 </div>
 

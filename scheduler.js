@@ -138,7 +138,7 @@ export function createScheduler({ config = {}, now = Date.now, random = Math.ran
         if (signal?.aborted) { const state=circuits.get(item.id); if(state)state.halfOpen=false; throw abortError(signal) }
         const status = statusOf(error), auth = [401,402,403,429].includes(status)
         const retryAfter = error?.retryAfter ?? error?.headers?.get?.('retry-after') ?? error?.headers?.['retry-after']
-        const retryAfterInfo=retryAfterMs(retryAfter), delay=retryAfterInfo.ms
+        const retryAfterInfo=error?.retryAfterInvalid ? { present:true, valid:false, ms:0 } : retryAfterMs(retryAfter), delay=retryAfterInfo.ms
         const configuredStatuses=opts.retryStatuses ?? g?.failure?.retryStatuses ?? [502,503,504]
         const transient = error?.retryable !== false && !auth && (status ? configuredStatuses.includes(status) : ['ECONNRESET','ECONNREFUSED','ETIMEDOUT','timeout'].includes(error?.code))
         const current = circuits.get(item.id) ?? { failures: 0 }; current.failures++; current.checkedAt=now(); current.latencyMs=now()-start

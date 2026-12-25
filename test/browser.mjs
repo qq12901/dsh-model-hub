@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { get as httpGet } from 'node:http'
+import { get as httpGet, request as httpRequest } from 'node:http'
 import { test } from 'node:test'
 import { Gateway } from '../gateway.js'
 
@@ -17,6 +17,21 @@ function nativeGet(url, headers) {
     })
     req.setTimeout(2000, () => req.destroy(new Error(`Timed out requesting ${url}`)))
     req.on('error', reject)
+  })
+}
+
+function nativePost(url, headers, body) {
+  return new Promise((resolve, reject) => {
+    const req = httpRequest(url, { method: 'POST', headers: { ...headers, 'content-length': Buffer.byteLength(body) } }, res => {
+      let text = ''
+      res.setEncoding('utf8')
+      res.on('data', chunk => { text += chunk })
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: text }))
+      res.on('error', reject)
+    })
+    req.setTimeout(2000, () => req.destroy(new Error(`Timed out requesting ${url}`)))
+    req.on('error', reject)
+    req.end(body)
   })
 }
 
@@ -59,6 +74,7 @@ test('loopback console navigation, readiness, and security boundaries', async t 
       assert.equal(page.headers.get('cache-control'), 'no-store', path)
       assert.match(page.headers.get('content-security-policy'), /script-src 'self'/, path)
       assert.match(page.headers.get('content-security-policy'), /object-src 'none'/, path)
+      assert.match(page.headers.get('content-security-policy'), /form-action 'none'/, path)
       assert.equal(page.headers.get('x-frame-options'), 'DENY', path)
       assert.equal(page.headers.get('x-content-type-options'), 'nosniff', path)
       assert.equal(page.headers.get('referrer-policy'), 'no-referrer', path)
@@ -67,6 +83,9 @@ test('loopback console navigation, readiness, and security boundaries', async t 
       assert.match(html, /DSH Model Hub/)
       assert.match(html, /<script type="module" src="\/assets\/app\.js"><\/script>/)
       assert.match(html, /id="gateForm"/)
+      assert.match(html, /<input [^>]*id="gateCode"[^>]*\bdisabled\b/)
+      assert.match(html, /<button [^>]*id="btnGateLogin"[^>]*\bdisabled\b/)
+      assert.match(html, /id="gateLoading"/)
       assert.doesNotMatch(html, new RegExp(secret))
       assert.doesNotMatch(html, /fixture-channel|Private fixture/)
     }
@@ -89,6 +108,7 @@ test('loopback console navigation, readiness, and security boundaries', async t 
       ['/assets/channels.js', /^text\/javascript; charset=utf-8$/, /export function mount/],
       ['/assets/routes.js', /^text\/javascript; charset=utf-8$/, /Route contract lab/],
       ['/assets/operations.js', /^text\/javascript; charset=utf-8$/, /export function mount/],
+      ['/assets/rate-validation.js', /^text\/javascript; charset=utf-8$/, /export function validateRateDraft/],
       ['/assets/tools.js', /^text\/javascript; charset=utf-8$/, /export function mount/],
       ['/assets/pool.js', /^text\/javascript; charset=utf-8$/, /export function mount/],
       ['/assets/connect.css', /^text\/css; charset=utf-8$/, /connect/],
@@ -112,6 +132,34 @@ test('loopback console navigation, readiness, and security boundaries', async t 
       headers: { origin: 'https://example.invalid' },
     })
     assert.equal(crossOrigin.status, 403)
+  })
+
+  await t.test('serves the full browser ES module graph over HTTP', async () => {
+    const visited = new Set()
+    const pending = ['/assets/app.js']
+    while (pending.length) {
+      const path = pending.pop()
+      if (visited.has(path)) continue
+      visited.add(path)
+      const response = await app.request(path, { headers: {
+        accept: 'text/javascript', 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'script',
+      } })
+      assert.equal(response.status, 200, path)
+      assert.match(response.headers.get('content-type') || '', /^text\/javascript\b/, path)
+      const source = await response.text()
+      for (const match of source.matchAll(/(?:\bfrom\s*|\bimport\s*)['"]([^'"]+)['"]/g)) {
+        if (!match[1].startsWith('.')) continue
+        const dependency = new URL(match[1], `http://127.0.0.1${path}`)
+        assert.equal(dependency.origin, 'http://127.0.0.1', `${path}: ${match[1]}`)
+        assert.match(dependency.pathname, /^\/assets\/[\w./-]+\.js$/, `${path}: ${match[1]}`)
+        pending.push(dependency.pathname)
+      }
+    }
+    assert(visited.has('/assets/rate-validation.js'))
+    for (const privatePath of ['/pricing.js', '/models.js']) {
+      const response = await app.request(privatePath, { headers: { 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'script' } })
+      assert.equal(response.status, 403, privatePath)
+    }
   })
 
   await t.test('supports readiness updates and health GET/HEAD', async () => {
@@ -157,15 +205,17 @@ test('loopback console navigation, readiness, and security boundaries', async t 
     const frame = await app.request('/', { headers: {
       'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'iframe',
     } })
-    assert.equal(frame.status, 403)
+    assert.equal(frame.status, 200)
     const crossSiteResource = await app.request('/', { headers: {
       'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'empty',
     } })
-    assert.equal(crossSiteResource.status, 403)
+    assert.equal(crossSiteResource.status, 200)
     const crossOrigin = await app.request('/', { headers: { origin: 'https://example.invalid' } })
-    assert.equal(crossOrigin.status, 403)
+    assert.equal(crossOrigin.status, 200)
     const wrongHost = await nativeGet(app.base + '/health', { host: '127.0.0.1:1' })
     assert.equal(wrongHost.status, 403)
+    const wrongHostPage = await nativeGet(app.base + '/', { host: '127.0.0.1:1' })
+    assert.equal(wrongHostPage.status, 200)
     const wrongHealthOrigin = await app.request('/health', { headers: { origin: 'http://example.invalid' } })
     assert.equal(wrongHealthOrigin.status, 403)
     for (const path of ['/v1', '/v1/']) {
@@ -234,7 +284,12 @@ test('loopback console navigation, readiness, and security boundaries', async t 
       },
       body: JSON.stringify({ code: '000000000000' }),
     })
-    assert.equal(cookie.status, 403)
+    assert.equal(cookie.status, 401)
+    const tdshLogin = await nativePost(app.base + '/console/login', {
+      host: app.host, origin: 'http://127.0.0.1:3088', cookie: 'session=fixture',
+      'sec-fetch-site': 'same-site', 'x-wb-console': '3', 'content-type': 'application/json',
+    }, JSON.stringify({ code: '000000000000' }))
+    assert.equal(tdshLogin.status, 401)
     for (const path of ['/v1/chat/completions', '/v1/responses', '/v1/messages']) {
       const inference = await app.request(path, {
         method: 'POST', headers: { 'content-type': 'application/json' },

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildGroupPayload } from '../web/routing.js'
+import { keyAllowsResolvedModel, resolveRouteGroupPreview } from '../web/routes.js'
 
 const members = [{ id: 'c0123456789ab/vendor/model', channelId: 'c0123456789ab' }]
 
@@ -26,4 +27,22 @@ test('route editor keeps edited status set and separates ordinary/circuit cooldo
   assert.equal(payload.failure.cooldownMs, 9000)
   assert.equal(payload.circuit.cooldownMs, 30000)
   assert.equal('retryStatuses' in buildGroupPayload({ ...draft, failure: { maxRetries: 0, cooldownMs: 0 } }, { models: draft.models }, members).failure, false)
+})
+
+test('group model preview preserves raw model slashes and enforces group/key authorization', () => {
+  const channelId = 'c0123456789ab'
+  const groupId = 'g0123456789ab'
+  const modelId = 'vendor/model/name'
+  const channels = [{ id: channelId, enabled: true, selected: [modelId], models: [{ id: modelId }] }]
+  const groups = [{ id: groupId, enabled: true, models: [{ id: `${channelId}/${modelId}`, channelId, enabled: true }] }]
+  const requestedId = `${groupId}/${modelId}`
+  const resolved = resolveRouteGroupPreview(channels, groups, requestedId)
+
+  assert.equal(resolved?.ok, true, 'matching group model with internal slashes resolves')
+  assert.equal(resolved.canonicalId, `${channelId}/${modelId}`)
+  assert.equal(resolved.groupId, groupId)
+  assert.equal(keyAllowsResolvedModel({ enabled: true, groups: [groupId] }, resolved), true)
+  assert.equal(resolveRouteGroupPreview(channels, groups, `${groupId}/vendor/other`), null, 'non-member model does not resolve')
+  assert.equal(keyAllowsResolvedModel({ enabled: true, groups: ['g999999999999'] }, resolved), false, 'key not authorized for group fails')
+  assert.equal(keyAllowsResolvedModel({ enabled: false, groups: [groupId] }, resolved), false, 'disabled key fails')
 })

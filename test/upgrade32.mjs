@@ -42,6 +42,16 @@ test('legacy no-groups state migrates additively; restart is stable and selected
   assert.deepEqual(Object.keys(env.disk.value).sort(), ['auto', 'channels', 'clientHash', 'groups', 'keys', 'port', 'preferences', 'rates', 'revision'])
 })
 
+test('malformed persisted collections fail closed without writing an empty replacement', async () => {
+  for (const [field, value] of [['groups', {}], ['rates', 'invalid'], ['keys', null], ['preferences', []]]) {
+    const seed = { ...legacyState(), [field]: value }
+    const env = environment(seed)
+    await assert.rejects(env.newHub().init(), { code: 'storage' })
+    assert.deepEqual(env.disk.value, seed)
+    assert.equal(env.disk.writes.length, 0)
+  }
+})
+
 test('catalog sync prunes stale aliases, selections and route members before reload', async () => {
   const state = legacyState()
   state.groups = [{ id: groupId, name: 'Pool', enabled: true, mode: 'primary', priority: 0, weight: 1,

@@ -102,15 +102,21 @@ function bearer(req) {
   return match?.[1] || ''
 }
 
-function sameOrigin(req) {
+function sameOrigin(req, { allowTdsh = false, allowCookie = false } = {}) {
   const headers = req.headers
-  return typeof headers.host === 'string' && headers.origin === `http://${headers.host}`
-    && (headers['sec-fetch-site'] === undefined || headers['sec-fetch-site'] === 'same-origin')
-    && headers.cookie === undefined
+  const allowedOrigins = new Set([`http://${headers.host}`])
+  if (allowTdsh) {
+    allowedOrigins.add('http://127.0.0.1:3088')
+    allowedOrigins.add('http://localhost:3088')
+  }
+  return typeof headers.host === 'string' && allowedOrigins.has(headers.origin)
+    && (headers['sec-fetch-site'] === undefined || headers['sec-fetch-site'] === 'same-origin'
+      || (allowTdsh && headers['sec-fetch-site'] === 'same-site'))
+    && (allowCookie || headers.cookie === undefined)
 }
 
-async function readConsoleJson(req) {
-  check(req.headers.origin && sameOrigin(req), 'denied', 403)
+async function readConsoleJson(req, options) {
+  check(req.headers.origin && sameOrigin(req, options), 'denied', 403)
   check(req.headers['x-wb-console'] === '3', 'denied', 403)
   check(/^application\/json\b/i.test(req.headers['content-type'] || '') && !req.headers['content-encoding'], 'json', 415)
   const length = req.headers['content-length']
@@ -159,17 +165,17 @@ export function validateManagement(value) {
       if (value.revision !== undefined) check(Number.isSafeInteger(value.revision) && value.revision >= 0, 'request')
       if (value.filters !== undefined) {
         const filters = value.filters
-        check(plain(filters) && ownKeysOnly(filters, new Set(['from', 'to', 'model', 'channelId', 'groupBy'])), 'request')
+        check(plain(filters) && ownKeysOnly(filters, new Set(['from', 'to', 'model', 'channelId', 'keyId', 'groupBy'])), 'request')
         for (const key of ['from', 'to']) if (filters[key] !== undefined) {
           check((typeof filters[key] === 'number' && Number.isFinite(filters[key]) && filters[key] >= 0)
             || (typeof filters[key] === 'string' && filters[key].length <= 64), 'request')
         }
-        for (const key of ['model', 'channelId']) if (filters[key] !== undefined) {
+        for (const key of ['model', 'channelId', 'keyId']) if (filters[key] !== undefined) {
           check(typeof filters[key] === 'string' && filters[key].length <= 192, 'request')
         }
         if (filters.groupBy !== undefined) {
           check(typeof filters.groupBy === 'string' && filters.groupBy.length <= 16
-            && (filters.groupBy === '' || ['time', 'model', 'channel', 'status'].includes(filters.groupBy)), 'request')
+             && (filters.groupBy === '' || ['time', 'model', 'channel', 'key', 'status'].includes(filters.groupBy)), 'request')
         }
       }
       break
@@ -269,7 +275,7 @@ export async function handleConsole(gateway, req, res) {
     const rateLimit = rateKey === 'login' ? 12 : rateKey === 'play' ? 24 : 120
     if (!auth.allowRequest(rateKey, rateLimit)) throw new HubError('busy', 429)
     if (url === '/console/login') check(req.headers.authorization === undefined, 'denied', 403)
-    const value = await readConsoleJson(req)
+    const value = await readConsoleJson(req, url === '/console/login' ? { allowTdsh: true, allowCookie: true } : undefined)
     if (url === '/console/login') {
       check(plain(value) && ownKeysOnly(value, new Set(['code'])) && typeof value.code === 'string', 'request')
       const session = auth.signIn(value.code)

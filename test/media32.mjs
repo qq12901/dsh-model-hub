@@ -10,12 +10,13 @@ async function listen(handler) {
   return { server, base: `http://127.0.0.1:${server.address().port}`, close: async () => { const done = once(server, 'close'); server.close(); server.closeAllConnections(); await done } }
 }
 
-async function setup() {
+async function setup({ onVideo } = {}) {
   const seen = []
   const provider = await listen(async (req, res) => {
     const chunks = []; for await (const chunk of req) chunks.push(chunk)
     const bytes = Buffer.concat(chunks)
     seen.push({ method: req.method, url: req.url, auth: req.headers.authorization, type: req.headers['content-type'], bytes })
+    if (req.url === '/v1/videos' && onVideo?.(JSON.parse(bytes).prompt, res)) return
     if (req.url === '/v1/videos/upstream1/cancel') {
       res.writeHead(200, { 'content-type': 'application/json' }); res.end(req.headers['x-cancel-test'] === 'unconfirmed' ? '{"status":"running"}' : '{"status":"cancelled","private":"dont-forward"}'); return
     }
@@ -120,4 +121,54 @@ test('video cancellation remains pending when the upstream does not confirm a ca
     assert.equal(response.status, 502)
     assert.equal((await (await f.request(f.tokenA, `/videos/${created.id}`)).json()).status, 'running')
   } finally { globalThis.fetch = originalFetch; local.key = originalKey }
+})
+
+for (const status of [200, 503]) {
+  const outcome = status === 200 ? 'commits on success' : 'is reusable after upstream failure'
+  test(`video MAX_JOBS reserves the last slot during submission and ${outcome}`, { timeout: 15000 }, async t => {
+    const arrived = Promise.withResolvers()
+    const f = await setup({ onVideo(prompt, res) {
+      if (prompt !== 'held') return false
+      arrived.resolve(res)
+      return true
+    } })
+    t.after(f.close)
+    const submit = prompt => f.request(f.tokenA, '/videos', 'POST', { model: 'c111111111111/image-model', prompt })
+    const tasks = async () => (await (await f.request(f.tokenA, '/media/tasks')).json()).data
+    for (let i = 0; i < 63; i++) assert.equal((await submit(`clip-${i}`)).status, 200)
+
+    // The provider has received the first submission but cannot finish it until we reply.
+    const pending = submit('held')
+    const upstream = await Promise.race([arrived.promise, pending.then(r => assert.fail(`early response: ${r.status}`))])
+    try {
+      assert.equal((await submit('contender')).status, 429)
+      assert.equal(f.seen.length, 64)
+      assert.equal((await tasks()).length, 63)
+    } finally {
+      upstream.writeHead(status, { 'content-type': 'application/json' })
+      upstream.end(status === 200 ? '{"id":"last","status":"queued"}' : '{"error":"unavailable"}')
+    }
+    let accepted = await pending
+    assert.equal(accepted.status, status)
+    if (status === 503) {
+      assert.equal((await tasks()).length, 63)
+      accepted = await submit('retry')
+      assert.equal(accepted.status, 200)
+    }
+    const { id } = await accepted.json()
+    const rows = await tasks()
+    assert.equal(rows.length, 64)
+    assert.ok(rows.some(row => row.id === id))
+    assert.equal((await submit('over-cap')).status, 429)
+    assert.equal(f.seen.length, status === 200 ? 64 : 65)
+  })
+}
+
+test('video task authorization survives a cloned channel from an unrelated settings commit', async t => {
+  const f = await setup(); t.after(f.close)
+  const created = await (await f.request(f.tokenA, '/videos', 'POST', { model: 'c111111111111/image-model', prompt: 'clone-safe' })).json()
+  f.owner.state.channels = structuredClone(f.owner.state.channels)
+  const status = await f.request(f.tokenA, `/videos/${created.id}`)
+  assert.equal(status.status, 200)
+  assert.deepEqual(await status.json(), { id: created.id, object: 'video', status: 'running' })
 })

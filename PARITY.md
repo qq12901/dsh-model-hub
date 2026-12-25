@@ -17,7 +17,7 @@ Version 1.0 keeps the provider ID `wb-mobile`, local configuration and credentia
 
 | Upstream public route | Mobile counterpart / difference | Status and evidence |
 | --- | --- | --- |
-| `GET /health` | Local loopback readiness/status; intentionally does not inspect or prove upstream inference health/account availability. | Partial — `wb32-stage/gateway.js` |
+| `GET /health` | Local loopback readiness/status; intentionally does not inspect or prove upstream inference health/account availability. | Partial — `gateway.js` |
 | `GET /v1/models` | Lists local enabled, selected models visible under the client key scope; not original account-derived live catalogs. | Partial — `gateway.js`, `models.js`, `console.js` |
 | `POST /v1/chat/completions` | Chat input; OpenAI native, plus Responses/Anthropic/Gemini adapters. Supports validated function tools/history and supported inline images; no arbitrary image URL fetch. | Available (source/tests) — `gateway.js`, `protocols.js`, `test/protocols32.mjs`; upstream/provider compatibility remains unverified |
 | `POST /v1/responses` | Native Responses path where selected channel supports it; Responses adapter accepts Chat input only, not Messages input. | Partial — `gateway.js`, `protocols.js`, `test/protocols32.mjs` |
@@ -30,7 +30,7 @@ Version 1.0 keeps the provider ID `wb-mobile`, local configuration and credentia
 | `GET /v1/videos/<id>` | Status lookup by local generated job ID only; no arbitrary upstream ID access. | Partial — `media.js` |
 | `GET /v1/videos/<id>/content` | Content lookup by local generated ID only. | Partial — `media.js` |
 | `POST /v1/videos/<id>/cancel` | Cancels only a locally issued video ID owned by the named key; local status changes to cancelled only after upstream confirms cancellation. | Partial — `media.js`; real upstream support unverified |
-| `POST /console/login` | Same-origin one-time web-code exchange; not upstream dashboard password login. | Available (source) — `console.js` |
+| `POST /console/login` | One-time code exchange for the console origin or the local Tdsh origin on port 3088. Management remains same-origin only. | Available (source) — `console.js` |
 | `POST /console/manage` | Authenticated, same-origin local channel/model/key/config management operation dispatcher. | Available (source) — `console.js`, actions below |
 | `POST /console/logout` | Ends current web session. | Available (source) — `console.js` |
 | `POST /console/play` | Owner-session-protected local test/play operation; do not mistake for provider health-only check. | Available (source) — `console.js` |
@@ -44,6 +44,8 @@ Version 1.0 keeps the provider ID `wb-mobile`, local configuration and credentia
 | Upstream `/proxy/slots*`, `/nettools/*`, `/agents*`, `/updates*`, `/settings/reveal` | Not equivalent or available on the mobile gateway; no proxy credentials, system configuration reveal, or service updater. | Unsupported / excluded |
 
 ## Mobile management action index
+
+Owner-only `rate-save` and `rate-remove` update local estimates, not provider billing.
 
 Local actions observed in `console.js` and `hub.js`: `status`, `start`, `stop`, `port`, `client`, `add`, `key-add`, `key-toggle`, `key-remove`, `key-scope`, `remove`, `rotate`, `sync`, `select`, `routing`, `probe`, `toggle`, `rename`, `alias`, `group-save`, `group-toggle`, `group-remove`, `group-reset`, and `preferences`. The mobile panel also exposes owner-only management through `workbuddy-hub-mobile/manage`. Route-group access for named keys requires enabled key + explicit group membership + member model scope + optional channel scope; the internal DSH capability is distinct. Before each group retry, client/key/group/member/channel authorization is revalidated and the candidate's own stored credential is read. Do not use browser controls as a substitute for backend evidence. In particular, `probe` is an active upstream request and may be billable.
 

@@ -110,6 +110,22 @@ export function keyAllowsResolvedModel(key, resolved) {
   return true
 }
 
+export function resolveRouteGroupPreview(channels, routeGroups, requestedId) {
+  if (typeof requestedId !== 'string' || !/^g[a-f0-9]{12}\//.test(requestedId)) return null
+  const groupId = requestedId.slice(0, 13)
+  // The separator is at index 13; everything after it is the raw model ID,
+  // which may itself contain any number of slashes.
+  const suffix = requestedId.slice(14)
+  if (!suffix) return null
+  const group = (Array.isArray(routeGroups) ? routeGroups : []).find(item => item?.id === groupId && item.enabled === true)
+  const member = group?.models?.find(item => item?.enabled === true && item.id?.slice(item.id.indexOf('/') + 1) === suffix)
+  const channel = (Array.isArray(channels) ? channels : []).find(item => item?.id === member?.channelId && item.enabled === true)
+  const model = channel?.models?.find(item => item?.id === suffix && channel.selected?.includes(suffix))
+  return group && member && channel && model
+    ? { ok: true, channel, model, alias: false, canonicalId: `${channel.id}/${suffix}`, requestedId, groupId }
+    : null
+}
+
 function capability(model, required) {
   if (!required) return 'ok'
   const caps = model?.capabilities && typeof model.capabilities === 'object' ? model.capabilities : {}
@@ -251,12 +267,7 @@ export function mountRoutes(root, api) {
     const aliasesEnabled = state?.preferences?.aliasesEnabled !== false
     let resolved = resolveLocalModel(Array.isArray(state?.channels) ? state.channels : [], modelId, aliasesEnabled)
     if (!resolved.ok && /^g[a-f0-9]{12}\//.test(modelId)) {
-      const groupId = modelId.slice(0, 13), suffix = modelId.slice(13)
-      const group = (Array.isArray(state?.routeGroups) ? state.routeGroups : []).find(item => item?.id === groupId && item.enabled === true)
-      const member = group?.models?.find(item => item?.enabled === true && item.id?.slice(item.id.indexOf('/') + 1) === suffix)
-      const channel = (Array.isArray(state?.channels) ? state.channels : []).find(item => item?.id === member?.channelId && item.enabled === true)
-      const model = channel?.models?.find(item => item?.id === suffix && channel.selected?.includes(suffix))
-      if (group && member && channel && model) resolved = { ok: true, channel, model, alias: false, canonicalId: `${channel.id}/${suffix}`, requestedId: modelId, groupId }
+      resolved = resolveRouteGroupPreview(state?.channels, state?.routeGroups, modelId) || resolved
     }
     const lines = []
     let ok = resolved.ok

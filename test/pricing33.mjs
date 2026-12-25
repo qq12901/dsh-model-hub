@@ -63,7 +63,12 @@ test('requested channel prefix, alias and route-group rows resolve only to one c
 })
 
 test('owner loopback console saves multi-currency rates through Hub storage and reloads; external APIs stay price-free', async t => {
-  const disk = { hub: null, metrics: null }
+  // Seed every field explicitly so Hub.init never falls back to its auto:true default.
+  // Open the gateway on port 0 below so each Hub gets a fresh ephemeral listener.
+  const disk = { hub: { revision: 0, port: 8789, auto: false, channels: [], clientHash: '', keys: [], groups: [], rates: [], preferences: {
+    maxBodyBytes: 16777216, firstByteTimeoutMs: 30000, aliasesEnabled: true, messagesEnabled: true,
+    timeZone: 'UTC', retentionDays: 0, bodyMemoryBudgetBytes: 0,
+  } }, metrics: null }
   const unit = { async loadAll() { return { global: structuredClone(disk.hub) } }, async setGlobal(value) { disk.hub = structuredClone(value) }, async close() {} }
   const metricsUnit = { async loadAll() { return { global: structuredClone(disk.metrics) } }, async setGlobal(value) { disk.metrics = structuredClone(value) }, async close() {} }
   const credentials = new Map()
@@ -72,7 +77,7 @@ test('owner loopback console saves multi-currency rates through Hub storage and 
     llm: { listProviders: () => [] }, emit() {}, piAiProviders: { register() { return Object.assign(() => {}, { replace() {} }) } } }
   const newHub = () => new Hub(ctx, unit, metricsUnit)
   const clientKey = 'named-client-key'
-  let hub = newHub(); await hub.init(); await hub.gateway.open(0)
+  let hub = newHub(); await hub.init(); await hub.gateway.open(0); assert.ok(hub.gateway.port > 0)
   t.after(async () => { if (hub.gateway.server) await hub.gateway.close() })
   let base = `http://127.0.0.1:${hub.gateway.port}`
   const post = (path, body, token) => fetch(base + path, { method: 'POST', headers: { origin: base, 'sec-fetch-site': 'same-origin', 'x-wb-console': '3', 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })
@@ -95,15 +100,30 @@ test('owner loopback console saves multi-currency rates through Hub storage and 
   await hub.metrics.flush()
   await hub.gateway.close()
 
-  hub = newHub(); await hub.init(); await hub.gateway.open(0); base = `http://127.0.0.1:${hub.gateway.port}`
+  hub = newHub(); await hub.init(); await hub.gateway.open(0); assert.ok(hub.gateway.port > 0); base = `http://127.0.0.1:${hub.gateway.port}`
   token = await login()
   const ownerStatus = await post('/console/manage', { action: 'status', revision: hub.state.revision }, token).then(r => r.json())
   assert.deepEqual(ownerStatus.state.rates, [firstRate, secondRate])
   assert.deepEqual(ownerStatus.state.estimate.bins.map(bin => [bin.currency, bin.amount]).sort(([a], [b]) => a.localeCompare(b)), [['EUR', 20], ['USD', 4]])
   const modelResponse = await fetch(base + '/v1/models', { headers: { authorization: `Bearer ${clientKey}` } })
+  assert.equal(modelResponse.status, 200)
   const publicModels = await modelResponse.json()
+  assert.equal(publicModels.object, 'list')
+  assert.ok(Array.isArray(publicModels.data))
+  assert.ok(publicModels.data.length >= 2)
+  for (const item of publicModels.data) {
+    assert.equal(item.object, 'model')
+    assert.equal(typeof item.id, 'string')
+    assert.equal(typeof item.owned_by, 'string')
+  }
   const usageResponse = await fetch(base + '/v1/usage', { headers: { authorization: `Bearer ${clientKey}` } })
+  assert.equal(usageResponse.status, 200)
   const publicUsage = await usageResponse.json()
+  assert.ok(publicUsage && typeof publicUsage === 'object' && !Array.isArray(publicUsage))
+  assert.ok(Array.isArray(publicUsage.recent))
+  assert.ok(publicUsage.summary && typeof publicUsage.summary === 'object')
+  assert.ok(publicUsage.groups && typeof publicUsage.groups === 'object')
+  assert.ok(publicUsage.performance && typeof publicUsage.performance === 'object')
   for (const body of [publicModels, publicUsage]) {
     const text = JSON.stringify(body)
     assert.equal(text.includes('inputPerMillion'), false)

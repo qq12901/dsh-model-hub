@@ -1,4 +1,4 @@
-import { validateRateDraft } from '../pricing.js'
+import { validateRateDraft } from './rate-validation.js'
 
 const DICT = {
   zh: {
@@ -116,8 +116,8 @@ export function matchingRequests(rows, filters = {}, channels = new Map(), keys 
   return (Array.isArray(rows) ? rows : []).filter(row => {
     const timestamp = typeof (row?.at ?? row?.time) === 'number' ? (row.at ?? row.time) : Date.parse(String(row?.at ?? row?.time ?? ''))
     if (cutoff != null && Number.isFinite(timestamp) && timestamp < cutoff) return false
-    if (from != null && Number(row?.at) < from) return false
-    if (to != null && Number(row?.at) > to) return false
+    if (from != null && (!Number.isFinite(timestamp) || timestamp < from)) return false
+    if (to != null && (!Number.isFinite(timestamp) || timestamp > to)) return false
     if (filters.model && row?.model !== filters.model) return false
     if (filters.channelId && row?.channelId !== filters.channelId) return false
     if (filters.keyId && row?.keyId !== filters.keyId) return false
@@ -193,10 +193,9 @@ function modelIds(state) {
       const id = typeof row === 'string' ? row : row?.id
       if (typeof id === 'string' && selected.has(id)) add(`${cid}/${id}`)
     })
-    const aliases = channel.aliases && typeof channel.aliases === 'object' && !Array.isArray(channel.aliases) ? channel.aliases : {}
-    Object.entries(aliases).forEach(([original, alias]) => {
-      if (selected.has(original) && models.some(row => (typeof row === 'string' ? row : row?.id) === original) && typeof alias === 'string' && alias) add(`${cid}/${alias}`)
-    })
+    // Key scopes are persisted as canonical upstream IDs only.  Published aliases
+    // are valid client-facing IDs, but sending them here makes key-add/key-scope
+    // fail validation (and would make scope enforcement ambiguous).
   })
   return result
 }
@@ -330,7 +329,13 @@ export function mount(root, api) {
   const groupBy = document.createElement('select'); groupBy.className = 'select'
   outcome.setAttribute('aria-label', t('outcomeFilter')); modelSelect.setAttribute('aria-label', t('modelFilter')); channelSelect.setAttribute('aria-label', t('channelFilter')); keySelect.setAttribute('aria-label', t('key')); groupBy.setAttribute('aria-label', t('groupBy'))
   const apply = button(t('apply'), 'btn sm primary', () => { captureFilters(true); run('status', requestFiltersForApi()) })
-  const reset = button(t('reset'), 'btn sm', () => { requestFilters = { search: '', outcome: '', model: '', channelId: '', keyId: '', from: '', to: '', groupBy: '' }; requestPage = 1; renderRequests() })
+  const reset = button(t('reset'), 'btn sm', () => {
+    requestFilters = { search: '', outcome: '', model: '', channelId: '', keyId: '', from: '', to: '', groupBy: '' }
+    requestPage = 1
+    renderRequests()
+    // Reset must also clear the server-side status window, not just the local table.
+    void run('status', {})
+  })
   ;[[outcome, [['', t('all')], ['success', t('success')], ['failed', t('failure')]]],
     [groupBy, [['', t('groupNone')], ['time', t('groupTime')], ['model', t('groupModel')], ['channel', t('groupChannel')], ['key', t('groupKey')], ['status', t('groupStatus')]]]].forEach(([select, options]) => options.forEach(([value, label]) => { const option = node('option', '', label); option.value = value; select.append(option) }))
   filterbar.append(search, outcome, modelSelect, channelSelect, keySelect, from, to, groupBy, apply, reset)
@@ -658,16 +663,7 @@ export function mount(root, api) {
     const channelNames = new Map((Array.isArray(state.channels) ? state.channels : []).map(channel => [channel.id, channel.name || channel.id]))
     const keyNames = new Map((Array.isArray(state.keys) ? state.keys : []).map(key => [key.id, key.name || key.id]))
     const q = requestFilters.search.toLowerCase()
-    const filtered = rows.filter(row => {
-      if (requestFilters.model && row?.model !== requestFilters.model) return false
-      if (requestFilters.channelId && row?.channelId !== requestFilters.channelId) return false
-      if (requestFilters.keyId && row?.keyId !== requestFilters.keyId) return false
-      const status = statusLabel(row, t); const failed = status.className === 'bad'
-      if (requestFilters.outcome === 'success' && failed) return false
-      if (requestFilters.outcome === 'failed' && !failed) return false
-      if (!q) return true
-      return [row?.model, row?.channelId, channelNames.get(row?.channelId), row?.keyId, keyNames.get(row?.keyId), row?.status].some(value => String(value ?? '').toLowerCase().includes(q))
-    })
+     const filtered = matchingRequests(rows, { ...requestFilters, timeZone: state?.preferences?.timeZone || 'UTC', retentionDays: state?.preferences?.retentionDays || 0 }, channelNames, keyNames)
      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize)); requestPage = Math.min(requestPage, totalPages)
      displayedRequests = filtered.slice((requestPage - 1) * pageSize, requestPage * pageSize)
      pageLabel.textContent = `${requestPage} / ${totalPages} · ${filtered.length}`; pageSizeSelect.value = String(pageSize); prevPage.disabled = requestPage <= 1; nextPage.disabled = requestPage >= totalPages

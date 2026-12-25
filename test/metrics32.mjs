@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Metrics } from '../metrics.js'
 import { csvEscapeCell, matchingRequests, matchesCurrentModelFilter, shouldPreserveOpenScopeEditor } from '../web/operations.js'
+import { validateManagement } from '../console.js'
 
 test('attempt metrics retain only allowlisted fields and bounded diagnostics', () => {
   const metrics = new Metrics(2)
@@ -67,6 +68,8 @@ test('matching export rows include all local matches, not just visible page', ()
   assert.deepEqual(matchingRequests(rows, { model: 'm1', outcome: 'failed', search: 'special key' }, new Map([['c1','Channel']]), new Map([['k2','Special Key']])).map(row => row.keyId), ['k2'])
   assert.equal(matchingRequests(rows, { from: '2026-01-02', to: '2026-01-02' }).length, 2)
   assert.equal(matchingRequests(rows, { keyId: 'k2' }).length, 1)
+  assert.equal(matchingRequests([{ time: '2026-01-02T12:00:00.000Z', model: 'm1' }], { from: '2026-01-02', to: '2026-01-02' }).length, 1)
+  assert.doesNotThrow(() => validateManagement({ action: 'status', filters: { keyId: 'k2', groupBy: 'key' } }))
   assert.equal(matchesCurrentModelFilter('c0123456789ab/openai/gpt-4', '*/gpt-?'), true)
   assert.equal(matchesCurrentModelFilter('c0123456789ab/openai/gpt-4', '*/gpt-5'), false)
   assert.equal(shouldPreserveOpenScopeEditor([{ open: false }, { open: true }]), true)

@@ -7,6 +7,7 @@ const RESPONSE_LIMIT = 12 * 1024 * 1024
 const MAX_JOBS = 64
 const TTL = 15 * 60_000
 const jobsByGateway = new WeakMap()
+const reservationsByGateway = new WeakMap()
 const paths = new Set(['/v1/images/generations', '/v1/images/edits', '/v1/images/models', '/v1/media/models', '/v1/media/tasks', '/v1/videos'])
 const now = () => Date.now()
 function reply(res, status, body, type = 'application/json; charset=utf-8') {
@@ -18,6 +19,23 @@ function jobs(gateway) {
   let value = jobsByGateway.get(gateway)
   if (!value) { value = new Map(); jobsByGateway.set(gateway, value) }
   return value
+}
+function reservations(gateway) {
+  let value = reservationsByGateway.get(gateway)
+  if (!value) { value = new Set(); reservationsByGateway.set(gateway, value) }
+  return value
+}
+function reserveJob(gateway) {
+  const table = jobs(gateway)
+  purge(table)
+  const pending = reservations(gateway)
+  check(table.size + pending.size < MAX_JOBS, 'busy', 429)
+  const reservation = {}
+  pending.add(reservation)
+  return reservation
+}
+function releaseJob(gateway, reservation) {
+  if (reservation) reservationsByGateway.get(gateway)?.delete(reservation)
 }
 function purge(table) {
   const t = now()
@@ -176,15 +194,20 @@ async function submit({ gateway, req, res, principal, supplied, route, metric })
   Object.assign(metric, { model: canonicalId, channelId: channel.id, keyId: principal.keyId,
     kind: route.kind.startsWith('/v1/images/') ? 'image' : 'video' })
   if (editing) { outgoing.set('model', modelId) } else outgoing = safeBody(route.kind, body, modelId)
+  // Other uploads may have finished parsing while we awaited this body.
+  check(gateway.calls.size < 4, 'busy', 429)
   const controller = new AbortController()
   const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)])
   const call = getCall(gateway, controller); call.channel = channel.id; call.keyId = principal.keyId
+  let reservation = null
   const onClose = () => { if (!res.writableEnded) controller.abort() }
   res.once('close', onClose)
   try {
+    reservation = route.kind === '/v1/videos' ? reserveJob(gateway) : null
     const key = await gateway.owner.key(channel)
-    signal.throwIfAborted()
-    recheck(gateway, supplied, principal, body.model)
+    ensureRunning(gateway, signal)
+    const checked = recheck(gateway, supplied, principal, body.model)
+    check(checked.canonicalId === canonicalId, 'mediaDenied', 403)
     const response = await fetch(channel.baseURL + route.kind.slice(3), { method: 'POST', redirect: 'error', signal,
       headers: { authorization: `Bearer ${key}`, accept: 'application/json', ...(editing ? {} : { 'content-type': 'application/json' }) },
       body: editing ? outgoing : JSON.stringify(outgoing) })
@@ -195,17 +218,16 @@ async function submit({ gateway, req, res, principal, supplied, route, metric })
     if (route.kind === '/v1/videos') {
       check(typeof json.id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(json.id), 'upstream', 502)
       ensureRunning(gateway, signal)
-      purge(jobs(gateway)); check(jobs(gateway).size < MAX_JOBS, 'busy', 429)
       const current = authorized(gateway, principal, supplied, body.model)
-      check(current.channel === channel && current.canonicalId === canonicalId, 'mediaDenied', 403)
+      check(current.canonicalId === canonicalId, 'mediaDenied', 403)
       const id = randomBytes(24).toString('hex')
-      ensureRunning(gateway, signal)
+      const status = typeof json.status === 'string' ? json.status.slice(0, 32) : 'queued'
       jobs(gateway).set(id, { channel: channel.id, model: canonicalId, key: principal.keyId,
-        upstreamId: typeof json.id === 'string' ? json.id : null, expires: now() + TTL })
-      json = { id, object: 'video', status: typeof json.status === 'string' ? json.status.slice(0, 32) : 'queued' }
+        upstreamId: json.id, status, expires: now() + TTL })
+      json = { id, object: 'video', status }
     }
     reply(res, 200, json)
-  } finally { res.off('close', onClose); finishCall(gateway, call) }
+  } finally { releaseJob(gateway, reservation); res.off('close', onClose); finishCall(gateway, call) }
 }
 async function videoRoute({ gateway, req, res, principal, supplied, route, metric }) {
   purge(jobs(gateway)); const row = jobs(gateway).get(route.id)
@@ -290,4 +312,5 @@ export async function handleMedia({ gateway, req, res, principal, supplied }) {
 }
 export function clearMedia(gateway) {
   jobsByGateway.delete(gateway)
+  reservationsByGateway.delete(gateway)
 }

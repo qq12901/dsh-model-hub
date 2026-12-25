@@ -150,7 +150,11 @@ export class Hub {
   }
   async init() {
     const loaded = (await this.unit.loadAll()).global ?? initial()
-    const state = { ...loaded, groups: Array.isArray(loaded.groups) ? loaded.groups : [], rates: Array.isArray(loaded.rates) ? loaded.rates : [], preferences: { ...initial().preferences, ...(loaded.preferences ?? {}) },
+    // Only missing fields belong to the legacy schema. Never migrate a damaged
+    // collection into an empty one and then write it over the original data.
+    for (const field of ['groups', 'rates', 'keys']) check(loaded[field] === undefined || Array.isArray(loaded[field]), 'storage')
+    check(loaded.preferences === undefined || (loaded.preferences && typeof loaded.preferences === 'object' && !Array.isArray(loaded.preferences)), 'storage')
+    const state = { ...loaded, groups: loaded.groups ?? [], rates: loaded.rates ?? [], preferences: { ...initial().preferences, ...loaded.preferences },
       keys: (loaded.keys ?? []).map(key => ({ ...key })) }
     // v1 persisted states predate named client keys and aliases. Keep their revision, clientHash,
     // channels and DSH credentials intact; absent new optional values remain absent on disk until edited.

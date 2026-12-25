@@ -1,5 +1,7 @@
 import { check } from './models.js'
 
+export { validateRateDraft } from './web/rate-validation.js'
+
 export const PRICE_LIMIT = 100
 const MODEL_ID = /^c[a-f0-9]{12}\/[\w.][\w./:@+~-]{0,159}$/
 
@@ -13,19 +15,6 @@ export function validateRate(value) {
   check(Number.isSafeInteger(value.updatedAt) && value.updatedAt >= 0, 'request')
   return { model: value.model, inputPerMillion: value.inputPerMillion, outputPerMillion: value.outputPerMillion,
     currency: value.currency, updatedAt: value.updatedAt }
-}
-
-/** Convert the text fields of the owner price editor without treating blank as free. */
-export function validateRateDraft(value, updatedAt = Date.now()) {
-  check(value && typeof value === 'object' && !Array.isArray(value), 'request')
-  const amount = raw => {
-    check(typeof raw === 'string' && raw.trim() !== '' && /^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw.trim()), 'request')
-    const number = Number(raw.trim())
-    check(Number.isFinite(number) && number >= 0 && number <= 1e9, 'request')
-    return number
-  }
-  return validateRate({ model: value.model, inputPerMillion: amount(value.inputPerMillion),
-    outputPerMillion: amount(value.outputPerMillion), currency: typeof value.currency === 'string' ? value.currency.trim() : value.currency, updatedAt })
 }
 
 export function validateRates(values) {

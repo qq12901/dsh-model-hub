@@ -163,7 +163,10 @@ window.__ModuleLoader__.load({
           }
           const data=await res.json()
           if(inFlight.current!==ctrl)return false
-           if(data.state) setState(data.state)
+           if(data.state) {
+             if(!data.state.running || data.state.started !== s?.started) setLogin(null)
+             setState(data.state)
+           }
            if(!data.ok){feedback(errorKey(data.code),true);return false}
            if(action==='web-login-code') { setLogin(data.login); return true }
           const c = action==='add' ? data.state.channels.at(-1) : data.state.channels.find(row=>row.id===args.id)

@@ -12,15 +12,26 @@ async function fixture(handler) {
 const invoke = (baseURL, body = {}) => fetchInference({ channel: { baseURL }, key: 'local-fake-key', path: '/v1/chat/completions', body: { model: 'fake', ...body } })
 
 test('HTTP errors preserve status, distinguish outcome, and propagate Retry-After date and seconds', async () => {
-  for (const retry of ['9', 'Wed, 21 Oct 2030 07:28:00 GMT']) {
+  for (const retry of ['9', 'Mon, 21 Oct 2030 07:28:00 GMT']) {
     const f = await fixture((_req, res) => { res.statusCode = 429; res.setHeader('retry-after', retry); res.end('fake') })
     try {
       const r = await invoke(f.baseURL)
       assert.equal(r.status, 429)
       assert.equal(r.headers.get('x-workbuddy-upstream-status'), '429')
       assert.equal(r.headers.get('x-workbuddy-outcome'), 'upstream-http')
-      assert.equal(r.headers.get('retry-after'), retry.startsWith('Wed') ? new Date(Date.parse(retry)).toUTCString() : retry)
+      assert.equal(r.headers.get('retry-after'), retry)
       assert.equal((await r.json()).outcome, 'upstream-http')
+    } finally { await f.close() }
+  }
+})
+
+test('invalid and multiple Retry-After values remain visible and are marked unsafe for fallback', async () => {
+  for (const retry of ['soon-ish', ['3', '8']]) {
+    const f = await fixture((_req, res) => { res.statusCode = 429; res.setHeader('retry-after', retry); res.end('fake') })
+    try {
+      const r = await invoke(f.baseURL)
+      assert.notEqual(r.headers.get('retry-after'), null)
+      assert.equal(r.headers.get('x-workbuddy-retry-after-invalid'), 'true')
     } finally { await f.close() }
   }
 })
@@ -48,6 +59,29 @@ test('adapted stream reports truncation as a structured SSE error event', async 
     assert.match(text, /"status":502/)
     assert.match(text, /"outcome":"truncated_stream"/)
     assert.match(text, /"error"/)
+  } finally { await f.close() }
+})
+
+test('Anthropic conversion forwards stream true and adapts provider SSE', async () => {
+  let seen
+  const f = await fixture(async (req, res) => {
+    let raw = ''; for await (const part of req) raw += part
+    seen = JSON.parse(raw)
+    res.setHeader('content-type', 'text/event-stream')
+    res.end([
+      'event: message_start\ndata: {"type":"message_start","message":{"id":"msg-stream","usage":{"input_tokens":2}}}\n\n',
+      'event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"converted"}}\n\n',
+      'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}\n\n',
+      'event: message_stop\ndata: {"type":"message_stop"}\n\n',
+    ].join(''))
+  })
+  try {
+    const r = await fetchInference({ channel: { baseURL: f.baseURL, protocol: 'anthropic' }, key: 'fake', path: '/v1/chat/completions', body: { model: 'fake', stream: true, messages: [{ role: 'user', content: 'hi' }] } })
+    assert.equal(seen.stream, true)
+    assert.match(r.headers.get('content-type'), /^text\/event-stream/)
+    const text = await r.text()
+    assert.match(text, /"content":"converted"/)
+    assert.match(text, /\[DONE\]/)
   } finally { await f.close() }
 })
 

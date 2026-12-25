@@ -130,6 +130,7 @@ export function mount(root, api) {
     if (modelId === next) return
     const hadConversation = messages.length > 0
     modelId = next
+    model.value = next
     if (hadConversation) {
       messages = []
       renderChat()
@@ -247,6 +248,12 @@ export function mount(root, api) {
     } finally { if (signal.aborted) await reader.cancel().catch(() => {}); reader.releaseLock() }
   }
   async function submitSingle(id, pendingUser) {
+    // Guard the provider boundary even if the model was changed through the
+    // free-form field rather than the select's change event.
+    if (id !== modelId || messages.at(-1) !== pendingUser) {
+      api.toast?.(t('modelChanged'), true)
+      return
+    }
     const active = { id, controller: new AbortController() }
     controllers.push(active); setBusy(true)
     let completed = false
@@ -316,7 +323,10 @@ export function mount(root, api) {
     const prompt = input.value.trim(); if (!prompt) { api.toast?.(t('noPrompt'), true); input.focus(); return }
     const available = new Set(choices(state).map(item => item.id))
     if (mode === 'single') {
-      modelId = customModel.value.trim() ? resolveChoice(state, customModel.value)?.id : model.value
+      const requestedModel = customModel.value.trim() ? resolveChoice(state, customModel.value)?.id : model.value
+      if (requestedModel) switchSingleModel(requestedModel)
+      modelId = requestedModel || ''
+      if (requestedModel) model.value = requestedModel
       if (!modelId || !available.has(modelId)) { api.toast?.(t('noModel'), true); return }
       customModel.value = ''
       if (prompt.length > 8192 || messages.length + 2 > 64 || messages.reduce((total, message) => total + message.content.length, 0) + prompt.length > 24000) {

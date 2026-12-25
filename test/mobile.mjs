@@ -32,6 +32,11 @@ async function close(server) {
 }
 test('manifest, normalized addresses and extended DSH Model Hub directory', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json',import.meta.url)))
+  const semver = host('semver')
+  assert.equal(pkg.version, '1.0.0')
+  assert.equal(pkg.engines.dsh, '>=0.3.0-rc.4')
+  assert.equal(semver.satisfies('0.3.0-rc.4', pkg.engines.dsh, { includePrerelease: true }), true)
+  assert.equal(semver.satisfies('0.2.0-rc.1', pkg.engines.dsh, { includePrerelease: true }), false)
   const patch = host('js-yaml').load(readFileSync(new URL('../cordis.patch.yml',import.meta.url),'utf8'))
   assert.deepEqual(patch,[{insert:[{id:plugin.name,name:pkg.name}]}])
   assert.equal(endpoint('https://example.org'), 'https://example.org/v1')

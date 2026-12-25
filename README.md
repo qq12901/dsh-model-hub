@@ -8,7 +8,7 @@
 
 [下载 1.0 安装包](https://github.com/qq12901/dsh-model-hub/releases/download/v1.0.0/dsh-model-hub-1.0.0.tgz) · [所有版本](https://github.com/qq12901/dsh-model-hub/releases)
 
-需要 **DSH >=0.2.0-rc.1** 和 **Node.js >=24**。在 DSH 的「插件」页添加下载的 `.tgz` 包并启用。装好后，打开 **设置 → DSH 模型中枢**（英文界面叫 DSH Model Hub）。
+需要 **DSH >=0.3.0-rc.4** 和 **Node.js >=24**。这是插件真实的最低版本：插件构造时使用 `ctx.webServer.getOrigin()`，管理路由还依赖 route handler 提供的 `peer.principal` owner 身份；DSH 0.2.0-rc.1 的 WebServer/路由 API 尚不提供这两项能力，因此不能作为兼容版本。owner 身份只用于保护本机管理接口，不会把上游密钥暴露给客户端。在 DSH 的「插件」页添加下载的 `.tgz` 包并启用。装好后，打开 **设置 → DSH 模型中枢**（英文界面叫 DSH Model Hub）。
 
 已经装过旧版？可以直接升级，渠道、密钥和已选模型沿用原来的配置。插件管理器可能把它当作降级，需要手动选择安装包。
 
