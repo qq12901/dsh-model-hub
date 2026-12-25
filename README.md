@@ -6,7 +6,7 @@
 
 ## 安装
 
-[下载 1.0 安装包](https://github.com/qq12901/dsh-model-hub/releases/download/v1.0.0/dsh-model-hub-1.0.0.tgz) · [所有版本](https://github.com/qq12901/dsh-model-hub/releases)
+[所有版本](https://github.com/qq12901/dsh-model-hub/releases)
 
 需要 **DSH >=0.3.0-rc.4** 和 **Node.js >=24**。这是插件真实的最低版本：插件构造时使用 `ctx.webServer.getOrigin()`，管理路由还依赖 route handler 提供的 `peer.principal` owner 身份；DSH 0.2.0-rc.1 的 WebServer/路由 API 尚不提供这两项能力，因此不能作为兼容版本。owner 身份只用于保护本机管理接口，不会把上游密钥暴露给客户端。在 DSH 的「插件」页添加下载的 `.tgz` 包并启用。装好后，打开 **设置 → DSH 模型中枢**（英文界面叫 DSH Model Hub）。
 
@@ -51,5 +51,3 @@ curl -sS http://127.0.0.1:8789/v1/models \
 **两家服务商怎么轮流用？** 在 **聚合渠道 → 路由组与故障策略** 里新建路由组，选两边的同名模型，调度策略选 **轮询**。客户端改用该组的模型 ID，并给网关 Key 授权这个组。
 
 **对话发到哪里？** 网关在本机运行，推理由所选服务商完成。启用备用渠道或路由组重试后，另一家服务商也可能收到同一条请求并计费。控制台里的费用按你填写的单价估算，实际金额看服务商账单。
-
-[更新记录](./CHANGELOG.md) · [接口与功能对照](./PARITY.md) · [离线测试](./ACCEPTANCE.md) · [第三方声明](./THIRD_PARTY_NOTICES.md)
