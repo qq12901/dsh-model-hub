@@ -1,9 +1,10 @@
 import { Hub, route, common, safeFailure } from './hub.js'
 import { check, readJson } from './models.js'
 import { reply, digest } from './gateway.js'
+import { legacyOwner, registryDependencies } from './compat.js'
 
 export const name = 'dsh-model-hub'
-export const inject = ['storage', 'storage.backend.json', 'credentials', 'webServer', 'tools', 'piAiProviders', 'llm']
+export const inject = ['storage', 'storage.backend.json', 'credentials', 'webServer', 'tools', 'llm', ...registryDependencies()]
 // Keep this owner bridge path for compatibility with existing panel integrations.
 export const adminPath = '/workbuddy-hub-mobile/manage'
 
@@ -16,7 +17,8 @@ export function controlRoute(hub) {
       try {
         const h = req.headers
         const origin = `${req.socket.encrypted ? 'https' : 'http'}://${h.host}`
-        check(peer?.principal?.kind === 'owner' && ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress), 'denied',403)
+        check(['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress), 'denied',403)
+        check(arguments.length < 3 ? legacyOwner(hub.ctx, req) : peer?.principal?.kind === 'owner', 'denied',403)
         check(req.method === 'POST' && req.url === adminPath && h['x-wb-panel'] === '2' && h.origin === origin
           && (!h['sec-fetch-site'] || h['sec-fetch-site'] === 'same-origin') && /^application\/json\b/i.test(h['content-type'] || ''), 'denied',403)
         check(Number(h['content-length'] || 0) <= 32768, 'size',413)

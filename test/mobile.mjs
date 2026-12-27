@@ -34,9 +34,14 @@ test('manifest, normalized addresses and extended DSH Model Hub directory', () =
   const pkg = JSON.parse(readFileSync(new URL('../package.json',import.meta.url)))
   const semver = host('semver')
   assert.equal(pkg.version, '1.0.0')
-  assert.equal(pkg.engines.dsh, '>=0.3.0-rc.4')
-  assert.equal(semver.satisfies('0.3.0-rc.4', pkg.engines.dsh, { includePrerelease: true }), true)
-  assert.equal(semver.satisfies('0.2.0-rc.1', pkg.engines.dsh, { includePrerelease: true }), false)
+  assert.equal(pkg.engines.node, '>=24')
+  assert.equal(pkg.engines.dsh, '>=0.2.0-rc.1')
+  for (const version of ['0.2.0-rc.1','0.2.1-rc.5','0.2.2-rc.5','0.3.0-rc.4']) {
+    assert.equal(semver.satisfies(version, pkg.engines.dsh, { includePrerelease: true }), true, version)
+  }
+  for (const version of ['0.1.9','0.2.0-alpha.1']) {
+    assert.equal(semver.satisfies(version, pkg.engines.dsh, { includePrerelease: true }), false, version)
+  }
   const patch = host('js-yaml').load(readFileSync(new URL('../cordis.patch.yml',import.meta.url),'utf8'))
   assert.deepEqual(patch,[{insert:[{id:plugin.name,name:pkg.name}]}])
   assert.equal(endpoint('https://example.org'), 'https://example.org/v1')
@@ -180,7 +185,8 @@ test('installed DSH + two isolated loopback HTTP fixtures + gateway', { timeout:
   })
   const baseURL=`http://${local}:${await listen(upstream)}/v1`
   t.after(()=>close(upstream))
-  const admin = createServer((req,res)=>active.handler(req,res,{principal}))
+  let legacy = false
+  const admin = createServer((req,res)=>legacy ? active.handler(req,res) : active.handler(req,res,{principal}))
   const origin=`http://${local}:${await listen(admin)}`
   t.after(()=>close(admin))
   const probe = createServer()
@@ -201,7 +207,8 @@ test('installed DSH + two isolated loopback HTTP fixtures + gateway', { timeout:
   })}}
   context.provide('storage',{backend:{get:()=>backend}})
   context.provide('storage.backend.json',backend)
-  context.provide('webServer',{getOrigin:()=>origin,register:r=>{active=r;return()=>{active=null}}})
+  const webServer={register:r=>{active=r;return()=>{active=null}}}
+  context.provide('webServer',webServer)
   context.provide('credentials',{
     readRecord:async id=>{
       if (id === 'llm-pi-ai/wb-mobile') return undefined // pi-ai's own optional login, not a plugin grant
@@ -214,6 +221,13 @@ test('installed DSH + two isolated loopback HTTP fixtures + gateway', { timeout:
   context.provide('tools',{register:definition=>{tool=definition;return()=>{tool=null}}})
   await context.plugin(LlmRuntime)
   await context.plugin(pi,{providers:{'old-provider':{api:'openai-completions',baseURL,models:[{id:'old'}]}}})
+  legacy = !context.get('piAiProviders')
+  assert.equal(plugin.inject.includes('piAiProviders'), !legacy)
+  if (legacy) {
+    webServer.port=admin.address().port
+    const { HostConnectionService }=host('@deepseek-ai/dsh-client-connection')
+    new HostConnectionService(context,[],{isAuthenticated:()=>principal?.kind==='owner',authenticateApi:()=>undefined})
+  } else webServer.getOrigin=()=>origin
   const mount=async()=>{const f=context.plugin(plugin);await f;assert.ok(active);return {f}}
   const {f}=await mount()
   assert.equal(active.auth,'required')

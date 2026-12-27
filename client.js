@@ -214,8 +214,13 @@ window.__ModuleLoader__.load({
     return { inject:['slots','locale'], apply(ctx) {
       ctx.effect(()=>ctx.locale.register(ns,{en:dict(1),zh:dict(0)}))
       const t=ctx.locale.bind(ns)
-        ctx.slots.inject('settings.section',()=>ctx.slots.register({name:'settings.section',id:'dsh-model-hub',order:15,label:()=>t('nav')},()=>h(Dashboard,{ctx,t})))
-      ctx.slots.inject('settings.models.footer',()=>ctx.slots.register({name:'settings.models.footer',id:'dsh-model-hub-help',order:15},()=>h('p',{style:{fontSize:13,color:'var(--dsw-alias-label-secondary)'}},t('tip'))))
+      const mount=(slot,render)=>{
+        const register=()=>ctx.slots.register(slot,render)
+        if(typeof ctx.slots.inject==='function') ctx.slots.inject(slot.name,register)
+        else ctx.effect(register)
+      }
+      mount({name:'settings.section',id:'dsh-model-hub',order:15,label:()=>t('nav')},()=>h(Dashboard,{ctx,t}))
+      mount({name:'settings.models.footer',id:'dsh-model-hub-help',order:15},()=>h('p',{style:{fontSize:13,color:'var(--dsw-alias-label-secondary)'}},t('tip')))
     } }
   },
 })

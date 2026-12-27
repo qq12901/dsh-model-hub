@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { Gateway } from './gateway.js'
+import { hostPort, registerProvider } from './compat.js'
 import { Metrics } from './metrics.js'
 import { check, HubError, displayName, discover, endpoint, keyValue, manualRows, published, validId, resolveModel, LIMIT, effortNames } from './models.js'
 import { validateRates, validateRate, estimateUsage, PRICE_LIMIT } from './pricing.js'
@@ -143,7 +144,7 @@ export class Hub {
     this.state = initial()
     this.gateway = new Gateway(this)
     this.metrics = new Metrics(500, metricsUnit)
-    this.hostPort = Number(new URL(ctx.webServer.getOrigin()).port)
+    this.hostPort = hostPort(ctx.webServer)
     this.end = new AbortController()
     this.pending = Promise.resolve()
     this.error = null
@@ -301,7 +302,7 @@ export class Hub {
     if (this.registration) this.registration.replace(profile)
     else {
       check(!this.ctx.llm.listProviders().some(p => p.id === route), 'duplicate', 409)
-      this.registration = this.ctx.piAiProviders.register(route, profile)
+      this.registration = registerProvider(this, route, profile)
     }
     this.ctx.emit('llm/models-updated', route)
     this.error = null
